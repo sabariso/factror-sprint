@@ -257,6 +257,15 @@ canvas {
   color: var(--yellow);
 }
 
+.gameover-card {
+  border-top-color: #ff382e;
+  box-shadow: 12px 12px 0 rgba(255, 56, 46, 0.18);
+}
+
+.gameover-card .eyebrow {
+  color: #ff5a1f;
+}
+
 .eyebrow {
   color: var(--yellow);
   font-size: 11px;

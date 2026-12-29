@@ -58,6 +58,17 @@
           <button id="restartButton" type="button">RACE AGAIN</button>
         </div>
       </div>
+      <div id="gameOverScreen" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="gameOverTitle">
+        <div class="overlay-card gameover-card">
+          <p class="eyebrow">LEVEL 2 // TIME EXPIRED</p>
+          <h2 id="gameOverTitle">GAME OVER</h2>
+          <p>The countdown timer reached zero before reaching the finish line.</p>
+          <div class="controls complete-stats">
+            <span>COLLISIONS: <strong id="gameOverCollisions">0</strong></span>
+          </div>
+          <button id="retryLevelButton" type="button">RETRY LEVEL</button>
+        </div>
+      </div>
     </section>
   </main>
   <script src="game.js"></script>

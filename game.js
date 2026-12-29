@@ -9,6 +9,9 @@ const nextLevelButton = document.getElementById("nextLevelButton");
 const restartButton = document.getElementById("restartButton");
 const completeTimeEl = document.getElementById("completeTime");
 const completeCollisionsEl = document.getElementById("completeCollisions");
+const gameOverScreen = document.getElementById("gameOverScreen");
+const gameOverCollisionsEl = document.getElementById("gameOverCollisions");
+const retryLevelButton = document.getElementById("retryLevelButton");
 const statusTextEl = document.getElementById("statusText");
 const patternButtons = [...document.querySelectorAll(".pattern-button")];
 const patternPanel = document.querySelector(".pattern-panel");
@@ -32,11 +35,14 @@ const training = {
   hazardSeen: false,
 };
 let levelComplete = false;
+let gameOver = false;
+let timeRemaining = null;
 const keys = {};
 const manualTarget = { x: null, y: null };
 const LEVELS = [
   {
     name: "LEVEL 1 // TRAINING",
+    timeLimit: null,
     pressSpeedMultiplier: 1.7,
     crateSpeedFactor: 0.42,
     conveyors: [
@@ -70,8 +76,9 @@ const LEVELS = [
   },
   {
     name: "LEVEL 2 // ADVANCED FACTORY",
-    pressSpeedMultiplier: 1.0,
-    crateSpeedFactor: 0.9,
+    timeLimit: 35,
+    pressSpeedMultiplier: 0.85,
+    crateSpeedFactor: 1.15,
     conveyors: [
       { x: 240, y: 348, width: 300, height: 34, speed: 120, direction: 1 },
       { x: 580, y: 240, width: 280, height: 34, speed: 140, direction: -1 },
@@ -136,6 +143,8 @@ function loadLevel(index) {
   raceRoute = level.route.map(pt => ({ ...pt }));
   startPoint = raceRoute[0];
   finishPoint = raceRoute[raceRoute.length - 1];
+  timeRemaining = level.timeLimit;
+  gameOver = false;
   if (statusTextEl) statusTextEl.textContent = level.name;
 }
 
@@ -193,6 +202,11 @@ restartButton.addEventListener("click", () => {
   paused = false;
   completeScreen.classList.add("hidden");
 });
+retryLevelButton.addEventListener("click", () => {
+  resetArm();
+  paused = false;
+  gameOverScreen.classList.add("hidden");
+});
 
 function resetArm() {
   arm.angles = [-0.7, 0.15, 0.1];
@@ -209,7 +223,10 @@ function resetArm() {
   training.patternUsed = false;
   training.hazardSeen = false;
   levelComplete = false;
+  gameOver = false;
+  timeRemaining = LEVELS[currentLevelIndex].timeLimit;
   completeScreen.classList.add("hidden");
+  gameOverScreen.classList.add("hidden");
   patternPanel.classList.remove("training-complete");
 }
 
@@ -279,6 +296,16 @@ function patternTarget(time) {
 function update(dt) {
   simulationTime += dt;
   resetFlash = Math.max(0, resetFlash - dt);
+  if (timeRemaining !== null && !levelComplete && !gameOver) {
+    timeRemaining = Math.max(0, timeRemaining - dt);
+    if (timeRemaining <= 0) {
+      gameOver = true;
+      paused = true;
+      gameOverCollisionsEl.textContent = String(collisionCount);
+      gameOverScreen.classList.remove("hidden");
+      return;
+    }
+  }
   conveyorAnimation += dt;
   updateConveyors(dt);
   updatePresses();
@@ -931,6 +958,20 @@ function drawHUD() {
   ctx.fillText(paused ? "PAUSED" : "IN MOTION", W - 212, 58);
   ctx.fillStyle = "#ffffff";
   ctx.fillText(String(collisionCount).padStart(3, "0"), W - 212, 87);
+
+  if (timeRemaining !== null) {
+    const urgent = timeRemaining <= 10;
+    ctx.fillStyle = "rgba(12,14,17,.92)";
+    ctx.fillRect(W - 228, 114, 210, 56);
+    ctx.strokeStyle = urgent ? "#ff382e" : "#ffc229";
+    ctx.strokeRect(W - 227.5, 114.5, 209, 55);
+    ctx.fillStyle = "#9da3aa";
+    ctx.font = "600 10px Chakra Petch";
+    ctx.fillText("COUNTDOWN TIMER", W - 212, 134);
+    ctx.fillStyle = urgent && Math.floor(simulationTime * 4) % 2 ? "#ff382e" : (urgent ? "#ff7a26" : "#ffc229");
+    ctx.font = "800 22px Barlow Condensed";
+    ctx.fillText(`${timeRemaining.toFixed(1)}s`, W - 212, 158);
+  }
 
   const completed = training.manualUsed && training.patternUsed && training.hazardSeen;
   patternPanel.classList.toggle("training-complete", completed);
