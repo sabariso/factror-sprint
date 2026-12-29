@@ -7,11 +7,13 @@ const completeEyebrowEl = document.getElementById("completeEyebrow");
 const completeMessageEl = document.getElementById("completeMessage");
 const nextLevelButton = document.getElementById("nextLevelButton");
 const restartButton = document.getElementById("restartButton");
+const completeMenuButton = document.getElementById("completeMenuButton");
 const completeTimeEl = document.getElementById("completeTime");
 const completeCollisionsEl = document.getElementById("completeCollisions");
 const gameOverScreen = document.getElementById("gameOverScreen");
 const gameOverCollisionsEl = document.getElementById("gameOverCollisions");
 const retryLevelButton = document.getElementById("retryLevelButton");
+const gameOverMenuButton = document.getElementById("gameOverMenuButton");
 const statusTextEl = document.getElementById("statusText");
 const patternButtons = [...document.querySelectorAll(".pattern-button")];
 const patternPanel = document.querySelector(".pattern-panel");
@@ -20,6 +22,7 @@ const W = 960;
 const H = 540;
 let running = false;
 let paused = false;
+let gameState = "menu"; // "menu" | "playing" | "complete" | "gameover"
 let lastTime = 0;
 let simulationTime = 0;
 let renderScaleX = 1;
@@ -182,11 +185,27 @@ if (resizeObserver) resizeObserver.observe(canvas);
 window.addEventListener("resize", resizeCanvas);
 requestAnimationFrame(resizeCanvas);
 
+function setGameState(state) {
+  gameState = state;
+  startScreen.classList.toggle("hidden", state !== "menu");
+  completeScreen.classList.toggle("hidden", state !== "complete");
+  gameOverScreen.classList.toggle("hidden", state !== "gameover");
+}
+
+function goToMainMenu() {
+  running = false;
+  paused = false;
+  loadLevel(0);
+  resetArm();
+  setGameState("menu");
+  draw();
+}
+
 function startArm() {
   running = true;
   paused = false;
   lastTime = performance.now();
-  startScreen.classList.add("hidden");
+  setGameState("playing");
   requestAnimationFrame(loop);
 }
 
@@ -195,18 +214,20 @@ nextLevelButton.addEventListener("click", () => {
   loadLevel((currentLevelIndex + 1) % LEVELS.length);
   resetArm();
   paused = false;
-  completeScreen.classList.add("hidden");
+  setGameState("playing");
 });
 restartButton.addEventListener("click", () => {
   resetArm();
   paused = false;
-  completeScreen.classList.add("hidden");
+  setGameState("playing");
 });
 retryLevelButton.addEventListener("click", () => {
   resetArm();
   paused = false;
-  gameOverScreen.classList.add("hidden");
+  setGameState("playing");
 });
+completeMenuButton.addEventListener("click", goToMainMenu);
+gameOverMenuButton.addEventListener("click", goToMainMenu);
 
 function resetArm() {
   arm.angles = [-0.7, 0.15, 0.1];
@@ -302,7 +323,7 @@ function update(dt) {
       gameOver = true;
       paused = true;
       gameOverCollisionsEl.textContent = String(collisionCount);
-      gameOverScreen.classList.remove("hidden");
+      setGameState("gameover");
       return;
     }
   }
@@ -367,7 +388,7 @@ function update(dt) {
     nextLevelButton.style.display = hasNextLevel ? "" : "none";
     completeTimeEl.textContent = `${simulationTime.toFixed(1)}s`;
     completeCollisionsEl.textContent = String(collisionCount);
-    completeScreen.classList.remove("hidden");
+    setGameState("complete");
   }
 }
 
