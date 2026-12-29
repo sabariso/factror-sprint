@@ -57,6 +57,9 @@ const LEVELS = [
       { type: "rect", x: 704, y: 282, width: 128, height: 82, label: "B-09" },
       { type: "circle", x: 535, y: 405, r: 42, label: "H-12" },
     ],
+    movingBlockers: [
+      { axis: "x", x: 560, y: 190, width: 54, height: 34, range: 64, speed: 0.75, phase: 0, label: "M-01" },
+    ],
     route: [
       { x: 240, y: 300 },
       { x: 255, y: 165 },
@@ -91,6 +94,10 @@ const LEVELS = [
       { type: "circle", x: 295, y: 405, r: 34, label: "H-03" },
       { type: "circle", x: 505, y: 412, r: 34, label: "H-08" },
     ],
+    movingBlockers: [
+      { axis: "x", x: 560, y: 165, width: 58, height: 30, range: 82, speed: 1.15, phase: 0.4, label: "M-01" },
+      { axis: "y", x: 645, y: 200, width: 32, height: 56, range: 60, speed: 1.05, phase: 1.8, label: "M-02" },
+    ],
     route: [
       { x: 235, y: 305 },
       { x: 248, y: 185 },
@@ -107,6 +114,7 @@ let conveyors = [];
 let conveyorCrates = [];
 let presses = [];
 let obstacles = [];
+let movingBlockers = [];
 let raceRoute = [];
 let startPoint = { x: 0, y: 0 };
 let finishPoint = { x: 0, y: 0 };
@@ -120,6 +128,11 @@ function loadLevel(index) {
   conveyorCrates = level.conveyorCrates.map(c => ({ ...c }));
   presses = level.presses.map(p => ({ ...p }));
   obstacles = level.obstacles.map(o => ({ ...o }));
+  movingBlockers = (level.movingBlockers || []).map(b => ({
+    ...b,
+    currentX: b.x,
+    currentY: b.y,
+  }));
   raceRoute = level.route.map(pt => ({ ...pt }));
   startPoint = raceRoute[0];
   finishPoint = raceRoute[raceRoute.length - 1];
@@ -269,6 +282,7 @@ function update(dt) {
   conveyorAnimation += dt;
   updateConveyors(dt);
   updatePresses();
+  updateMovingBlockers();
 
   const manualX = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0);
   const manualY = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0);
@@ -292,7 +306,7 @@ function update(dt) {
 
   const candidateSegments = getSegments(base, candidate);
   blocked = candidateSegments.some(segment =>
-    hitsObstacles(segment) || hitsConveyors(segment) || hitsPresses(segment)
+    hitsObstacles(segment) || hitsConveyors(segment) || hitsPresses(segment) || hitsMovingBlockers(segment)
   );
 
   if (blocked && !collisionLatched) {
@@ -354,6 +368,24 @@ function updatePresses() {
       : 0;
     press.headOffset = press.active ? 118 * Math.sin(progress * Math.PI) : 0;
   });
+}
+
+function updateMovingBlockers() {
+  movingBlockers.forEach(blocker => {
+    const offset = Math.sin(simulationTime * blocker.speed + blocker.phase) * blocker.range;
+    blocker.currentX = blocker.axis === "x" ? blocker.x + offset : blocker.x;
+    blocker.currentY = blocker.axis === "y" ? blocker.y + offset : blocker.y;
+  });
+}
+
+function hitsMovingBlockers(segment) {
+  const pad = 4; // small forgiveness inset for fair collision timing
+  return movingBlockers.some(blocker => segmentIntersectsRect(segment.a, segment.b, {
+    x: blocker.currentX + pad,
+    y: blocker.currentY + pad,
+    width: Math.max(4, blocker.width - pad * 2),
+    height: Math.max(4, blocker.height - pad * 2),
+  }));
 }
 
 function getSegments(origin, angles) {
@@ -474,6 +506,7 @@ function draw() {
   drawConveyors();
   drawPresses();
   drawObstacles();
+  drawMovingBlockers();
   drawTarget();
   drawTrail();
   drawArm();
@@ -702,6 +735,47 @@ function drawObstacles() {
       ctx.textAlign = "center";
       ctx.fillText(obstacle.label, obstacle.x, obstacle.y + 4);
     }
+  });
+}
+
+function drawMovingBlockers() {
+  movingBlockers.forEach(blocker => {
+    // Draw predictable travel rail
+    ctx.save();
+    ctx.strokeStyle = "rgba(255, 194, 41, 0.28)";
+    ctx.lineWidth = 4;
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    if (blocker.axis === "x") {
+      const cy = blocker.y + blocker.height / 2;
+      ctx.moveTo(blocker.x - blocker.range + blocker.width / 2, cy);
+      ctx.lineTo(blocker.x + blocker.range + blocker.width / 2, cy);
+    } else {
+      const cx = blocker.x + blocker.width / 2;
+      ctx.moveTo(cx, blocker.y - blocker.range + blocker.height / 2);
+      ctx.lineTo(cx, blocker.y + blocker.range + blocker.height / 2);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Draw blocker body
+    const x = blocker.currentX;
+    const y = blocker.currentY;
+    ctx.fillStyle = "#20242a";
+    ctx.fillRect(x - 4, y - 4, blocker.width + 8, blocker.height + 8);
+    ctx.fillStyle = "#e04f2a";
+    ctx.fillRect(x, y, blocker.width, blocker.height);
+
+    // Hazard stripe accent
+    ctx.fillStyle = "#ffc229";
+    ctx.fillRect(x + 4, y + 4, blocker.width - 8, 6);
+    ctx.fillRect(x + 4, y + blocker.height - 10, blocker.width - 8, 6);
+
+    ctx.fillStyle = "#15191d";
+    ctx.font = "800 10px Chakra Petch";
+    ctx.textAlign = "center";
+    ctx.fillText(blocker.label, x + blocker.width / 2, y + blocker.height / 2 + 3);
+    ctx.restore();
   });
 }
 
