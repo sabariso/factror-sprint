@@ -29,6 +29,7 @@ const player = {
   width: 62,
   height: 116,
   collisionTimer: 0,
+  collisionCooldown: 0,
 };
 const rivals = [
   { x: 315, y: 120, speed: 210, color: "#e7edf1", lane: 0.32, offset: 0 },
@@ -38,6 +39,13 @@ const rivals = [
 
 const obstacles = [];
 const particles = [];
+const conveyorObjects = [];
+const conveyorZones = [
+  { x: 0, y: 92, width: 205, height: 36, vx: 58, vy: 0, name: "fast-right" },
+  { x: W - 205, y: 92, width: 205, height: 36, vx: -38, vy: 0, name: "slow-left" },
+  { x: 0, y: 284, width: 138, height: 32, vx: 28, vy: 16, name: "slow-rise" },
+  { x: W - 138, y: 284, width: 138, height: 32, vx: -68, vy: 22, name: "fast-left" },
+];
 const trackLength = 5200;
 
 function resizeCanvas() {
@@ -82,8 +90,16 @@ function resetGame() {
   player.vx = 0;
   player.vy = 0;
   player.collisionTimer = 0;
+  player.collisionCooldown = 0;
   obstacles.length = 0;
   particles.length = 0;
+  conveyorObjects.length = 0;
+  conveyorObjects.push(
+    { x: 55, y: 110, width: 34, height: 19, vx: 42, side: "left", hit: false },
+    { x: 140, y: 110, width: 34, height: 19, vx: 42, side: "left", hit: false },
+    { x: W - 170, y: 110, width: 32, height: 19, vx: -38, side: "right", hit: false },
+    { x: W - 85, y: 110, width: 32, height: 19, vx: -38, side: "right", hit: false }
+  );
   rivals.forEach((rival, i) => {
     rival.x = W * (0.32 + i * 0.18);
     rival.y = 100 + i * 55;
@@ -157,6 +173,7 @@ function loop(time) {
 function update(dt) {
   raceTime += dt;
   player.collisionTimer = Math.max(0, player.collisionTimer - dt);
+  player.collisionCooldown = Math.max(0, player.collisionCooldown - dt);
   const accelerating = keys.w || keys.arrowup;
   const braking = keys.s || keys.arrowdown;
   const boosting = (keys[" "] || keys.shift) && boost > 0 && accelerating;
@@ -202,6 +219,48 @@ function update(dt) {
       rival.speed = 205 + Math.random() * 35;
     }
     if (rival.y < -150) rival.y = -150;
+    if (rectCollision(player, rival, 36, 58)) {
+      triggerCollision("rival");
+      rival.x += player.x < rival.x ? 18 : -18;
+    }
+  });
+
+  conveyorObjects.forEach(object => {
+    object.x += object.vx * dt;
+    if (object.side === "left" && object.x > 205) object.x = -34;
+    if (object.side === "right" && object.x < W - 205) object.x = W;
+    if (rectCollision(player, object, object.width * 0.5, object.height * 0.5)) {
+      triggerCollision("conveyor");
+      object.hit = true;
+      object.vx *= -0.8;
+    }
+  });
+
+  conveyorZones.forEach(zone => {
+    const inZone =
+      player.x >= zone.x - 22 &&
+      player.x <= zone.x + zone.width + 22 &&
+      player.y >= zone.y - 18 &&
+      player.y <= zone.y + zone.height + 18;
+
+    if (inZone) {
+      player.vx += zone.vx * dt * 0.72;
+      player.vy += zone.vy * dt * 0.72;
+    }
+  });
+
+  const machinery = [
+    { x: 26, y: 148, width: 116, height: 150 },
+    { x: W - 142, y: 148, width: 116, height: 150 },
+    { x: 18, y: 326, width: 128, height: 178 },
+    { x: W - 146, y: 326, width: 128, height: 178 },
+  ];
+  machinery.forEach(machine => {
+    if (rectCollision(player, machine, machine.width * 0.5, machine.height * 0.5)) {
+      triggerCollision("machine");
+      if (player.x < machine.x + machine.width * 0.5) player.x -= 8;
+      else player.x += 8;
+    }
   });
 
   if (Math.random() < dt * 0.55 && obstacles.length < 5) {
@@ -216,20 +275,7 @@ function update(dt) {
     obstacle.x = road.center + laneOffset;
     if (!obstacle.hit && rectCollision(player, obstacle, 38, 38)) {
       obstacle.hit = true;
-      player.speed *= 0.42;
-      boost = Math.max(0, boost - 25);
-      player.collisionTimer = 0.62;
-      shake = 12;
-      for (let i = 0; i < 15; i++) {
-        particles.push({
-          x: player.x,
-          y: player.y - 40,
-          vx: (Math.random() - 0.5) * 180,
-          vy: (Math.random() - 0.5) * 180,
-          life: 0.5 + Math.random() * 0.4,
-          color: i % 2 ? "#ffc229" : "#ff5a1f"
-        });
-      }
+      triggerCollision("obstacle");
     }
   });
   for (let i = obstacles.length - 1; i >= 0; i--) {
@@ -256,6 +302,37 @@ function update(dt) {
 function rectCollision(a, b, bw, bh) {
   return Math.abs(a.x - b.x) < (a.width * 0.5 + bw * 0.5)
     && Math.abs(a.y - b.y) < (a.height * 0.45 + bh * 0.5);
+}
+
+function triggerCollision(source) {
+  if (player.collisionCooldown > 0) return;
+
+  player.collisionTimer = 0.62;
+  player.collisionCooldown = 0.5;
+  player.speed *= source === "machine" ? 0.28 : 0.42;
+  player.vx *= -0.28;
+  player.vy *= -0.18;
+  boost = Math.max(0, boost - (source === "machine" ? 32 : 20));
+  shake = source === "machine" ? 16 : 12;
+
+  const colors = {
+    machine: ["#ff5a1f", "#ffc229"],
+    obstacle: ["#ffc229", "#f7f7f2"],
+    conveyor: ["#57a5a9", "#ffc229"],
+    rival: ["#dce4e7", "#ff5a1f"],
+  };
+  const palette = colors[source] || colors.obstacle;
+
+  for (let i = 0; i < 18; i++) {
+    particles.push({
+      x: player.x + (Math.random() - 0.5) * 26,
+      y: player.y - 20 + (Math.random() - 0.5) * 30,
+      vx: (Math.random() - 0.5) * 220,
+      vy: -20 + (Math.random() - 0.5) * 180,
+      life: 0.45 + Math.random() * 0.55,
+      color: palette[i % palette.length],
+    });
+  }
 }
 
 function endRace() {
@@ -355,15 +432,41 @@ function drawFactory() {
   ctx.fillRect(0, 92, 205, 5);
   ctx.fillRect(W - 205, 92, 205, 5);
 
-  const beltOffset = -(roadScroll * 0.22) % 32;
-  for (let x = beltOffset - 32; x < 205; x += 32) {
-    ctx.fillStyle = "#30383d";
+  const leftBeltOffset = (raceTime * 58) % 32;
+  const rightBeltOffset = -(raceTime * 38) % 32;
+  ctx.fillStyle = "#30383d";
+  for (let x = leftBeltOffset - 32; x < 205; x += 32) {
     ctx.fillRect(x, 98, 24, 24);
   }
-  for (let x = W - 205 + beltOffset - 32; x < W; x += 32) {
-    ctx.fillStyle = "#30383d";
+  for (let x = W - 205 + rightBeltOffset - 32; x < W; x += 32) {
     ctx.fillRect(x, 98, 24, 24);
   }
+
+  // Belt direction indicators
+  ctx.fillStyle = "#ffc229";
+  ctx.font = "800 16px Chakra Petch";
+  ctx.textAlign = "left";
+  ctx.fillText("\u25ba", 76 + (raceTime * 58) % 76, 116);
+  ctx.textAlign = "right";
+  ctx.fillText("\u25c4", W - 76 - (raceTime * 38) % 76, 116);
+
+  // Lower cross-conveyors with distinct speeds
+  ctx.fillStyle = "#20272b";
+  ctx.fillRect(0, 284, 138, 32);
+  ctx.fillRect(W - 138, 284, 138, 32);
+  ctx.fillStyle = "#30383d";
+  for (let x = (raceTime * 28) % 30 - 30; x < 138; x += 30) {
+    ctx.fillRect(x, 290, 22, 20);
+  }
+  for (let x = W - 138 - (raceTime * 68) % 30; x < W; x += 30) {
+    ctx.fillRect(x, 290, 22, 20);
+  }
+  ctx.fillStyle = "#7de0d2";
+  ctx.textAlign = "left";
+  ctx.fillText("\u25ba\u25b2", 18, 304);
+  ctx.fillStyle = "#ffb81f";
+  ctx.textAlign = "right";
+  ctx.fillText("\u25c4\u25b2", W - 18, 304);
 
   // Moving crates on conveyors
   ctx.fillStyle = "#f0a51a";
