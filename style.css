@@ -14,9 +14,11 @@
 body {
   margin: 0;
   min-height: 100vh;
+  min-height: 100dvh;
   display: grid;
   place-items: center;
   overflow: hidden;
+  touch-action: none;
   color: #f7f7f2;
   font-family: "Chakra Petch", monospace;
   background:
@@ -26,7 +28,7 @@ body {
 }
 
 .game-shell {
-  width: min(1120px, 96vw);
+  width: min(1120px, 96vw, calc(96vh * 16 / 9));
 }
 
 .topbar {
@@ -109,6 +111,7 @@ canvas {
   display: block;
   width: 100%;
   height: 100%;
+  image-rendering: auto;
 }
 
 .overlay {
@@ -124,6 +127,56 @@ canvas {
 .overlay.hidden {
   opacity: 0;
   pointer-events: none;
+}
+
+.touch-controls {
+  display: none;
+  position: absolute;
+  inset: auto 12px 12px;
+  z-index: 4;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.touch-group {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.touch-button {
+  width: 58px;
+  height: 58px;
+  min-width: 58px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  border-radius: 50%;
+  color: #fff;
+  background: rgba(17, 19, 24, 0.72);
+  backdrop-filter: blur(5px);
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.28);
+  font-size: 17px;
+  clip-path: none;
+  pointer-events: auto;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.touch-button:active,
+.touch-button.active {
+  background: rgba(255, 90, 31, 0.86);
+  transform: scale(0.94);
+}
+
+.boost-button {
+  width: 68px;
+  height: 68px;
+  min-width: 68px;
+  color: #171719;
+  background: rgba(255, 194, 41, 0.88);
+  font-size: 11px;
 }
 
 .overlay-card {
@@ -202,9 +255,29 @@ button:hover {
 }
 
 @media (max-width: 700px) {
+  .game-shell {
+    width: min(96vw, calc(94dvh * 16 / 9));
+  }
   .topbar { height: 58px; }
   .brand h1 { font-size: 21px; }
   .brand p { display: none; }
   .overlay-card { padding: 24px 18px; }
   .controls { display: none; }
+  .touch-controls { display: flex; }
+  .overlay-card h2 { font-size: clamp(34px, 10vw, 52px); }
+  .overlay-card > p:not(.eyebrow) { margin: 8px 0 14px; }
+  .overlay-card button { height: 44px; }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .touch-controls { display: flex; }
+  .controls { display: none; }
+}
+
+@media (max-height: 520px) {
+  .topbar { height: 48px; }
+  .brand-mark { width: 36px; height: 36px; }
+  .brand h1 { font-size: 18px; }
+  .touch-button { width: 48px; height: 48px; min-width: 48px; }
+  .boost-button { width: 56px; height: 56px; min-width: 56px; }
 }

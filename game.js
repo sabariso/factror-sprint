@@ -8,6 +8,8 @@ const finishResult = document.getElementById("finishResult");
 const W = canvas.width;
 const H = canvas.height;
 const keys = {};
+let renderScaleX = 1;
+let renderScaleY = 1;
 let running = false;
 let finished = false;
 let lastTime = 0;
@@ -28,6 +30,34 @@ const rivals = [
 const obstacles = [];
 const particles = [];
 const trackLength = 5200;
+
+function resizeCanvas() {
+  const rect = canvas.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const pixelWidth = Math.max(1, Math.round(rect.width * dpr));
+  const pixelHeight = Math.max(1, Math.round(rect.height * dpr));
+
+  if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+    canvas.width = pixelWidth;
+    canvas.height = pixelHeight;
+  }
+
+  renderScaleX = pixelWidth / W;
+  renderScaleY = pixelHeight / H;
+  ctx.setTransform(renderScaleX, 0, 0, renderScaleY, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+
+  if (!running) draw();
+}
+
+const resizeObserver = typeof ResizeObserver !== "undefined"
+  ? new ResizeObserver(resizeCanvas)
+  : null;
+
+if (resizeObserver) resizeObserver.observe(canvas);
+window.addEventListener("resize", resizeCanvas);
+window.addEventListener("orientationchange", () => requestAnimationFrame(resizeCanvas));
 
 function resetGame() {
   running = true;
@@ -69,6 +99,31 @@ window.addEventListener("keydown", event => {
 window.addEventListener("keyup", event => {
   keys[event.key.toLowerCase()] = false;
 });
+
+document.querySelectorAll(".touch-button").forEach(button => {
+  const key = button.dataset.key;
+
+  const press = event => {
+    event.preventDefault();
+    keys[key] = true;
+    button.classList.add("active");
+  };
+
+  const release = event => {
+    event.preventDefault();
+    keys[key] = false;
+    button.classList.remove("active");
+  };
+
+  button.addEventListener("pointerdown", press);
+  button.addEventListener("pointerup", release);
+  button.addEventListener("pointercancel", release);
+  button.addEventListener("pointerleave", event => {
+    if (event.buttons === 0) release(event);
+  });
+});
+
+requestAnimationFrame(resizeCanvas);
 
 function roadEdges(y) {
   const horizon = 82;
