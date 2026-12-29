@@ -3,6 +3,7 @@ const ctx = canvas.getContext("2d");
 const startScreen = document.getElementById("startScreen");
 const startButton = document.getElementById("startButton");
 const patternButtons = [...document.querySelectorAll(".pattern-button")];
+const patternPanel = document.querySelector(".pattern-panel");
 
 const W = 960;
 const H = 540;
@@ -17,6 +18,11 @@ let collisionCount = 0;
 let blocked = false;
 let collisionLatched = false;
 let resetFlash = 0;
+const training = {
+  manualUsed: false,
+  patternUsed: false,
+  hazardSeen: false,
+};
 const keys = {};
 const manualTarget = { x: null, y: null };
 const conveyors = [
@@ -94,11 +100,16 @@ function resetArm() {
   conveyorCrates[0].offset = 48;
   conveyorCrates[1].offset = 190;
   conveyorCrates[2].offset = 70;
+  training.manualUsed = false;
+  training.patternUsed = false;
+  training.hazardSeen = false;
+  patternPanel.classList.remove("training-complete");
 }
 
 function setPattern(pattern) {
   activePattern = pattern;
   arm.endTrail = [];
+  if (running) training.patternUsed = true;
   patternButtons.forEach(button => {
     button.classList.toggle("active", button.dataset.pattern === pattern);
   });
@@ -168,6 +179,7 @@ function update(dt) {
   const manualX = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0);
   const manualY = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0);
   if (manualX !== 0 || manualY !== 0) {
+    training.manualUsed = true;
     if (manualTarget.x === null) {
       manualTarget.x = arm.target.x;
       manualTarget.y = arm.target.y;
@@ -191,6 +203,7 @@ function update(dt) {
 
   if (blocked && !collisionLatched) {
     collisionCount++;
+    training.hazardSeen = true;
   }
   collisionLatched = blocked;
 
@@ -211,7 +224,7 @@ function update(dt) {
 function updateConveyors(dt) {
   conveyorCrates.forEach(crate => {
     const belt = conveyors[crate.conveyor];
-    crate.offset += belt.speed * belt.direction * dt;
+    crate.offset += belt.speed * 0.42 * belt.direction * dt;
     if (crate.offset > belt.width - crate.width) crate.offset = 0;
     if (crate.offset < 0) crate.offset = belt.width - crate.width;
   });
@@ -219,13 +232,14 @@ function updateConveyors(dt) {
 
 function updatePresses() {
   presses.forEach(press => {
-    const cycleTime = (simulationTime + press.phase) % press.cycle;
-    const warningTime = press.cycle * 0.62;
-    const activeTime = press.cycle * 0.74;
+    const trainingCycle = press.cycle * 1.7;
+    const cycleTime = (simulationTime + press.phase) % trainingCycle;
+    const warningTime = trainingCycle * 0.68;
+    const activeTime = trainingCycle * 0.76;
     press.warning = cycleTime >= warningTime && cycleTime < activeTime;
     press.active = cycleTime >= activeTime;
     const progress = press.active
-      ? Math.min(1, (cycleTime - activeTime) / (press.cycle - activeTime))
+      ? Math.min(1, (cycleTime - activeTime) / (trainingCycle - activeTime))
       : 0;
     press.headOffset = press.active ? 118 * Math.sin(progress * Math.PI) : 0;
   });
@@ -402,7 +416,7 @@ function drawConveyors() {
     ctx.fillRect(belt.x, belt.y, belt.width, belt.height);
 
     ctx.fillStyle = "#30383d";
-    const beltOffset = (conveyorAnimation * belt.speed * belt.direction) % 32;
+    const beltOffset = (conveyorAnimation * belt.speed * 0.42 * belt.direction) % 32;
     for (let x = beltOffset - 32; x < belt.width; x += 32) {
       ctx.fillRect(belt.x + x, belt.y + 8, 24, belt.height - 16);
     }
@@ -613,20 +627,20 @@ function drawArm() {
 
 function drawHUD() {
   ctx.fillStyle = "rgba(12,14,17,.88)";
-  ctx.fillRect(18, 18, 214, 86);
+  ctx.fillRect(18, 18, 214, 112);
   ctx.strokeStyle = "#555a60";
-  ctx.strokeRect(18.5, 18.5, 213, 85);
+  ctx.strokeRect(18.5, 18.5, 213, 111);
 
   ctx.fillStyle = "#9da3aa";
   ctx.font = "600 10px Chakra Petch";
-  ctx.fillText("MOVEMENT", 34, 40);
-  ctx.fillText("COLLISION STATE", 34, 69);
+  ctx.fillText("LEVEL 1 // TRAINING", 34, 40);
+  ctx.fillText("COLLISION STATE", 34, 95);
 
   ctx.fillStyle = "#ffffff";
   ctx.font = "800 17px Barlow Condensed";
   ctx.fillText(activePattern.toUpperCase(), 34, 58);
   ctx.fillStyle = blocked ? "#ff5a1f" : "#78d1c8";
-  ctx.fillText(blocked ? "OBSTACLE CONTACT" : "CLEAR", 34, 87);
+  ctx.fillText(blocked ? "HAZARD DETECTED" : "CLEAR", 34, 113);
 
   ctx.fillStyle = "rgba(12,14,17,.88)";
   ctx.fillRect(W - 228, 18, 210, 86);
@@ -642,6 +656,32 @@ function drawHUD() {
   ctx.fillStyle = "#ffffff";
   ctx.fillText(String(collisionCount).padStart(3, "0"), W - 212, 87);
 
-  ctx.fillStyle = "#ffc229";
-  ctx.fillRect(18, H - 12, (W - 36) * ((simulationTime * 0.08) % 1), 4);
+  const completed = training.manualUsed && training.patternUsed && training.hazardSeen;
+  patternPanel.classList.toggle("training-complete", completed);
+
+  let title = "TRAINING: MOVE THE ARM";
+  let instruction = "Use WASD or the arrow keys.";
+  if (training.manualUsed && !training.patternUsed) {
+    title = "TRAINING: SELECT A PATTERN";
+    instruction = "Choose 1, 2, 3, or 4.";
+  } else if (training.manualUsed && training.patternUsed && !training.hazardSeen) {
+    title = "TRAINING: FIND A HAZARD";
+    instruction = "Move toward a red obstacle or press.";
+  } else if (completed) {
+    title = "TRAINING COMPLETE";
+    instruction = "Keep practicing with no timer or penalty.";
+  }
+
+  ctx.fillStyle = "rgba(12,14,17,.92)";
+  ctx.fillRect(W / 2 - 210, 18, 420, 76);
+  ctx.strokeStyle = completed ? "#78d1c8" : "#ffc229";
+  ctx.strokeRect(W / 2 - 209.5, 18.5, 419, 75);
+  ctx.textAlign = "center";
+  ctx.fillStyle = completed ? "#78d1c8" : "#ffc229";
+  ctx.font = "800 16px Barlow Condensed";
+  ctx.fillText(title, W / 2, 43);
+  ctx.fillStyle = "#dfe5e4";
+  ctx.font = "600 11px Chakra Petch";
+  ctx.fillText(instruction, W / 2, 66);
+  ctx.textAlign = "left";
 }

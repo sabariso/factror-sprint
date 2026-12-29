@@ -151,6 +151,11 @@ body {
   transform: none;
 }
 
+.pattern-panel.training-complete {
+  border-color: #78d1c8;
+  box-shadow: 0 0 18px rgba(120, 209, 200, 0.22);
+}
+
 canvas {
   display: block;
   width: 100%;
