@@ -3,57 +3,45 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Factory Sprint</title>
+  <title>Robotic Arm Control</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <main class="game-shell">
     <header class="topbar">
       <div class="brand">
-        <span class="brand-mark">FS</span>
+        <span class="brand-mark">RA</span>
         <div>
-          <p>INDUSTRIAL CIRCUIT</p>
-          <h1>FACTORY SPRINT</h1>
+          <p>WORKCELL // UNIT 04</p>
+          <h1>ROBOTIC ARM CONTROL</h1>
         </div>
       </div>
       <div class="status">
         <span class="live-dot"></span>
-        LIVE
+        SYSTEM LIVE
       </div>
     </header>
 
-    <section class="game-frame" aria-label="Factory Sprint racing game">
+    <section class="game-frame" aria-label="Robotic arm simulation">
       <canvas id="gameCanvas" width="960" height="540"></canvas>
-      <div class="touch-controls" aria-label="Touch controls">
-        <div class="touch-group">
-          <button class="touch-button" type="button" data-key="arrowleft" aria-label="Steer left">&#9664;</button>
-          <button class="touch-button" type="button" data-key="arrowright" aria-label="Steer right">&#9654;</button>
-        </div>
-        <div class="touch-group">
-          <button class="touch-button boost-button" type="button" data-key=" " aria-label="Boost">BOOST</button>
-          <button class="touch-button accelerate-button" type="button" data-key="arrowup" aria-label="Accelerate">&#9650;</button>
-          <button class="touch-button" type="button" data-key="arrowdown" aria-label="Move back">&#9660;</button>
-        </div>
+      <div class="pattern-panel" aria-label="Movement patterns">
+        <span class="panel-label">MOVEMENT PATTERN</span>
+        <button type="button" class="pattern-button active" data-pattern="circle">1 CIRCLE</button>
+        <button type="button" class="pattern-button" data-pattern="linear">2 LINEAR</button>
+        <button type="button" class="pattern-button" data-pattern="zigzag">3 ZIGZAG</button>
+        <button type="button" class="pattern-button" data-pattern="wave">4 WAVE</button>
       </div>
       <div id="startScreen" class="overlay">
         <div class="overlay-card">
-          <p class="eyebrow">CHAMPIONSHIP // ROUND 03</p>
-          <h2>THE NIGHT SHIFT</h2>
-          <p>Beat the rival cars and finish first.</p>
+          <p class="eyebrow">WORKCELL INITIALIZED // AXIS 04</p>
+          <h2>ARM SYSTEMS</h2>
+          <p>Select a movement pattern and test obstacle avoidance.</p>
           <div class="controls">
-            <span><kbd>W</kbd><kbd>↑</kbd> Accelerate</span>
-            <span><kbd>A</kbd><kbd>D</kbd> Steer</span>
-            <span><kbd>SPACE</kbd> Boost</span>
+            <span><kbd>1</kbd>-<kbd>4</kbd> Patterns</span>
+            <span><kbd>SPACE</kbd> Pause</span>
+            <span><kbd>R</kbd> Reset</span>
           </div>
-          <button id="startButton" type="button">START ENGINE</button>
-        </div>
-      </div>
-      <div id="finishScreen" class="overlay hidden">
-        <div class="overlay-card">
-          <p class="eyebrow">RACE COMPLETE</p>
-          <h2 id="finishTitle">VICTORY</h2>
-          <p id="finishResult"></p>
-          <button id="restartButton" type="button">RACE AGAIN</button>
+          <button id="startButton" type="button">START ARM</button>
         </div>
       </div>
     </section>

@@ -107,6 +107,50 @@ body {
   overflow: hidden;
 }
 
+.pattern-panel {
+  position: absolute;
+  left: 18px;
+  bottom: 18px;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(108px, 1fr));
+  gap: 6px;
+  width: 230px;
+  padding: 10px;
+  background: rgba(12, 14, 17, 0.88);
+  border: 1px solid #555a60;
+  backdrop-filter: blur(5px);
+}
+
+.panel-label {
+  grid-column: 1 / -1;
+  color: #9da3aa;
+  font-size: 9px;
+  letter-spacing: 2px;
+  padding: 2px 2px 5px;
+}
+
+.pattern-button {
+  min-width: 0;
+  width: 100%;
+  height: 34px;
+  border: 1px solid #555a60;
+  border-radius: 0;
+  clip-path: none;
+  background: #262b31;
+  color: #d8dcde;
+  font-size: 10px;
+  letter-spacing: 1px;
+}
+
+.pattern-button:hover,
+.pattern-button.active {
+  border-color: var(--yellow);
+  background: var(--yellow);
+  color: #171719;
+  transform: none;
+}
+
 canvas {
   display: block;
   width: 100%;
