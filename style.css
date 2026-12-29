@@ -156,6 +156,39 @@ body {
   box-shadow: 0 0 18px rgba(120, 209, 200, 0.22);
 }
 
+.nav-panel {
+  position: absolute;
+  right: 18px;
+  bottom: 18px;
+  z-index: 5;
+  display: flex;
+  gap: 6px;
+  padding: 8px;
+  background: rgba(12, 14, 17, 0.88);
+  border: 1px solid #555a60;
+  backdrop-filter: blur(5px);
+}
+
+.nav-button {
+  min-width: 0;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid #555a60;
+  border-radius: 0;
+  clip-path: none;
+  background: #262b31;
+  color: #d8dcde;
+  font-size: 10px;
+  letter-spacing: 1px;
+}
+
+.nav-button:hover {
+  border-color: var(--yellow);
+  background: var(--yellow);
+  color: #171719;
+  transform: none;
+}
+
 canvas {
   display: block;
   width: 100%;

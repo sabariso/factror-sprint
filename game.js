@@ -14,6 +14,9 @@ const gameOverScreen = document.getElementById("gameOverScreen");
 const gameOverCollisionsEl = document.getElementById("gameOverCollisions");
 const retryLevelButton = document.getElementById("retryLevelButton");
 const gameOverMenuButton = document.getElementById("gameOverMenuButton");
+const hudRestartButton = document.getElementById("hudRestartButton");
+const hudNextLevelButton = document.getElementById("hudNextLevelButton");
+const hudMenuButton = document.getElementById("hudMenuButton");
 const statusTextEl = document.getElementById("statusText");
 const patternButtons = [...document.querySelectorAll(".pattern-button")];
 const patternPanel = document.querySelector(".pattern-panel");
@@ -209,29 +212,38 @@ function startArm() {
   requestAnimationFrame(loop);
 }
 
-startButton.addEventListener("click", startArm);
-nextLevelButton.addEventListener("click", () => {
+function restartCurrentLevel() {
+  resetArm();
+  paused = false;
+  lastTime = performance.now();
+  setGameState("playing");
+  if (!running) {
+    running = true;
+    requestAnimationFrame(loop);
+  }
+}
+
+function goToNextLevel() {
   loadLevel((currentLevelIndex + 1) % LEVELS.length);
-  resetArm();
-  paused = false;
-  setGameState("playing");
-});
-restartButton.addEventListener("click", () => {
-  resetArm();
-  paused = false;
-  setGameState("playing");
-});
-retryLevelButton.addEventListener("click", () => {
-  resetArm();
-  paused = false;
-  setGameState("playing");
-});
+  restartCurrentLevel();
+}
+
+startButton.addEventListener("click", startArm);
+nextLevelButton.addEventListener("click", goToNextLevel);
+restartButton.addEventListener("click", restartCurrentLevel);
+retryLevelButton.addEventListener("click", restartCurrentLevel);
 completeMenuButton.addEventListener("click", goToMainMenu);
 gameOverMenuButton.addEventListener("click", goToMainMenu);
+hudRestartButton.addEventListener("click", restartCurrentLevel);
+hudNextLevelButton.addEventListener("click", goToNextLevel);
+hudMenuButton.addEventListener("click", goToMainMenu);
 
 function resetArm() {
   arm.angles = [-0.7, 0.15, 0.1];
+  arm.target = { x: startPoint.x, y: startPoint.y };
   arm.endTrail = [];
+  manualTarget.x = null;
+  manualTarget.y = null;
   collisionCount = 0;
   blocked = false;
   collisionLatched = false;
