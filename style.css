@@ -238,6 +238,25 @@ canvas {
   box-shadow: 12px 12px 0 rgba(255, 90, 31, 0.12);
 }
 
+.complete-card {
+  border-top-color: #78d1c8;
+  box-shadow: 12px 12px 0 rgba(120, 209, 200, 0.16);
+}
+
+.complete-card .eyebrow {
+  color: #78d1c8;
+}
+
+.complete-stats {
+  gap: 24px;
+  font-size: 13px;
+  letter-spacing: 1px;
+}
+
+.complete-stats strong {
+  color: var(--yellow);
+}
+
 .eyebrow {
   color: var(--yellow);
   font-size: 11px;

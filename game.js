@@ -2,6 +2,10 @@ const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 const startScreen = document.getElementById("startScreen");
 const startButton = document.getElementById("startButton");
+const completeScreen = document.getElementById("completeScreen");
+const restartButton = document.getElementById("restartButton");
+const completeTimeEl = document.getElementById("completeTime");
+const completeCollisionsEl = document.getElementById("completeCollisions");
 const patternButtons = [...document.querySelectorAll(".pattern-button")];
 const patternPanel = document.querySelector(".pattern-panel");
 
@@ -23,6 +27,17 @@ const training = {
   patternUsed: false,
   hazardSeen: false,
 };
+let levelComplete = false;
+const raceRoute = [
+  { x: 240, y: 300 },
+  { x: 255, y: 165 },
+  { x: 400, y: 135 },
+  { x: 478, y: 215 },
+  { x: 500, y: 310 },
+];
+const startPoint = raceRoute[0];
+const finishPoint = raceRoute[raceRoute.length - 1];
+const ROUTE_POINT_RADIUS = 30;
 const keys = {};
 const manualTarget = { x: null, y: null };
 const conveyors = [
@@ -87,6 +102,11 @@ function startArm() {
 }
 
 startButton.addEventListener("click", startArm);
+restartButton.addEventListener("click", () => {
+  resetArm();
+  paused = false;
+  completeScreen.classList.add("hidden");
+});
 
 function resetArm() {
   arm.angles = [-0.7, 0.15, 0.1];
@@ -103,6 +123,8 @@ function resetArm() {
   training.manualUsed = false;
   training.patternUsed = false;
   training.hazardSeen = false;
+  levelComplete = false;
+  completeScreen.classList.add("hidden");
   patternPanel.classList.remove("training-complete");
 }
 
@@ -218,6 +240,14 @@ function update(dt) {
   if (!blocked) {
     arm.endTrail.push({ x: finalEnd.x, y: finalEnd.y });
     if (arm.endTrail.length > 110) arm.endTrail.shift();
+  }
+
+  if (!levelComplete && Math.hypot(finalEnd.x - finishPoint.x, finalEnd.y - finishPoint.y) <= ROUTE_POINT_RADIUS) {
+    levelComplete = true;
+    paused = true;
+    completeTimeEl.textContent = `${simulationTime.toFixed(1)}s`;
+    completeCollisionsEl.textContent = String(collisionCount);
+    completeScreen.classList.remove("hidden");
   }
 }
 
@@ -359,6 +389,7 @@ function draw() {
   ctx.clearRect(0, 0, W, H);
   drawWorkspace();
   drawGrid();
+  drawRaceRoute();
   drawConveyors();
   drawPresses();
   drawObstacles();
@@ -406,6 +437,96 @@ function drawGrid() {
     ctx.lineTo(W, y);
     ctx.stroke();
   }
+}
+
+function drawRaceRoute() {
+  ctx.save();
+
+  // Route track line
+  ctx.beginPath();
+  raceRoute.forEach((pt, i) => {
+    if (i === 0) ctx.moveTo(pt.x, pt.y);
+    else ctx.lineTo(pt.x, pt.y);
+  });
+  ctx.strokeStyle = "rgba(120, 209, 200, 0.22)";
+  ctx.lineWidth = 18;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.stroke();
+
+  ctx.strokeStyle = "rgba(255, 194, 41, 0.85)";
+  ctx.lineWidth = 3;
+  ctx.setLineDash([10, 10]);
+  ctx.lineDashOffset = -simulationTime * 28;
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Direction chevrons along segments
+  ctx.fillStyle = "rgba(255, 194, 41, 0.85)";
+  for (let i = 0; i < raceRoute.length - 1; i++) {
+    const a = raceRoute[i];
+    const b = raceRoute[i + 1];
+    const mx = (a.x + b.x) / 2;
+    const my = (a.y + b.y) / 2;
+    const angle = Math.atan2(b.y - a.y, b.x - a.x);
+    ctx.save();
+    ctx.translate(mx, my);
+    ctx.rotate(angle);
+    ctx.beginPath();
+    ctx.moveTo(7, 0);
+    ctx.lineTo(-5, -5);
+    ctx.lineTo(-2, 0);
+    ctx.lineTo(-5, 5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Starting point
+  const pulse = 1 + Math.sin(simulationTime * 4) * 0.1;
+  ctx.fillStyle = "rgba(120, 209, 200, 0.18)";
+  ctx.beginPath();
+  ctx.arc(startPoint.x, startPoint.y, 26 * pulse, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#78d1c8";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(startPoint.x, startPoint.y, 20, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = "#78d1c8";
+  ctx.beginPath();
+  ctx.arc(startPoint.x, startPoint.y, 7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.font = "800 10px Chakra Petch";
+  ctx.textAlign = "center";
+  ctx.fillText("START", startPoint.x, startPoint.y + 34);
+
+  // Finish line (checkered marker)
+  ctx.fillStyle = "rgba(255, 194, 41, 0.18)";
+  ctx.beginPath();
+  ctx.arc(finishPoint.x, finishPoint.y, 30 * pulse, 0, Math.PI * 2);
+  ctx.fill();
+
+  const size = 28;
+  const cells = 4;
+  const cell = size / cells;
+  const fx = finishPoint.x - size / 2;
+  const fy = finishPoint.y - size / 2;
+  for (let row = 0; row < cells; row++) {
+    for (let col = 0; col < cells; col++) {
+      ctx.fillStyle = (row + col) % 2 === 0 ? "#ffffff" : "#15191d";
+      ctx.fillRect(fx + col * cell, fy + row * cell, cell, cell);
+    }
+  }
+  ctx.strokeStyle = "#ffc229";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(fx - 2, fy - 2, size + 4, size + 4);
+  ctx.fillStyle = "#ffc229";
+  ctx.font = "800 10px Chakra Petch";
+  ctx.textAlign = "center";
+  ctx.fillText("FINISH", finishPoint.x, finishPoint.y + 34);
+
+  ctx.restore();
 }
 
 function drawConveyors() {

@@ -45,6 +45,18 @@
           <button id="startButton" type="button">START ARM</button>
         </div>
       </div>
+      <div id="completeScreen" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="completeTitle">
+        <div class="overlay-card complete-card">
+          <p class="eyebrow">LEVEL 1 // COMPLETE</p>
+          <h2 id="completeTitle">FINISH LINE REACHED!</h2>
+          <p>You guided the robotic arm along the racing route and completed Level 1.</p>
+          <div class="controls complete-stats">
+            <span>TIME: <strong id="completeTime">0.0s</strong></span>
+            <span>COLLISIONS: <strong id="completeCollisions">0</strong></span>
+          </div>
+          <button id="restartButton" type="button">RACE AGAIN</button>
+        </div>
+      </div>
     </section>
   </main>
   <script src="game.js"></script>
