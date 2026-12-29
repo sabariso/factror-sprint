@@ -3,9 +3,13 @@ const ctx = canvas.getContext("2d");
 const startScreen = document.getElementById("startScreen");
 const startButton = document.getElementById("startButton");
 const completeScreen = document.getElementById("completeScreen");
+const completeEyebrowEl = document.getElementById("completeEyebrow");
+const completeMessageEl = document.getElementById("completeMessage");
+const nextLevelButton = document.getElementById("nextLevelButton");
 const restartButton = document.getElementById("restartButton");
 const completeTimeEl = document.getElementById("completeTime");
 const completeCollisionsEl = document.getElementById("completeCollisions");
+const statusTextEl = document.getElementById("statusText");
 const patternButtons = [...document.querySelectorAll(".pattern-button")];
 const patternPanel = document.querySelector(".pattern-panel");
 
@@ -28,32 +32,99 @@ const training = {
   hazardSeen: false,
 };
 let levelComplete = false;
-const raceRoute = [
-  { x: 240, y: 300 },
-  { x: 255, y: 165 },
-  { x: 400, y: 135 },
-  { x: 478, y: 215 },
-  { x: 500, y: 310 },
-];
-const startPoint = raceRoute[0];
-const finishPoint = raceRoute[raceRoute.length - 1];
-const ROUTE_POINT_RADIUS = 30;
 const keys = {};
 const manualTarget = { x: null, y: null };
-const conveyors = [
-  { x: 250, y: 355, width: 320, height: 38, speed: 54, direction: 1 },
-  { x: 630, y: 355, width: 250, height: 38, speed: 38, direction: -1 },
+const LEVELS = [
+  {
+    name: "LEVEL 1 // TRAINING",
+    pressSpeedMultiplier: 1.7,
+    crateSpeedFactor: 0.42,
+    conveyors: [
+      { x: 250, y: 355, width: 320, height: 38, speed: 54, direction: 1 },
+      { x: 630, y: 355, width: 250, height: 38, speed: 38, direction: -1 },
+    ],
+    conveyorCrates: [
+      { conveyor: 0, offset: 48, width: 34, height: 24 },
+      { conveyor: 0, offset: 190, width: 34, height: 24 },
+      { conveyor: 1, offset: 70, width: 38, height: 24 },
+    ],
+    presses: [
+      { x: 820, y: 118, width: 74, height: 205, phase: 0, cycle: 4.2 },
+      { x: 292, y: 118, width: 70, height: 205, phase: 2.1, cycle: 5.2 },
+    ],
+    obstacles: [
+      { type: "rect", x: 356, y: 168, width: 92, height: 176, label: "A-17" },
+      { type: "rect", x: 704, y: 282, width: 128, height: 82, label: "B-09" },
+      { type: "circle", x: 535, y: 405, r: 42, label: "H-12" },
+    ],
+    route: [
+      { x: 240, y: 300 },
+      { x: 255, y: 165 },
+      { x: 400, y: 135 },
+      { x: 478, y: 215 },
+      { x: 500, y: 310 },
+    ],
+  },
+  {
+    name: "LEVEL 2 // ADVANCED FACTORY",
+    pressSpeedMultiplier: 1.0,
+    crateSpeedFactor: 0.9,
+    conveyors: [
+      { x: 240, y: 348, width: 300, height: 34, speed: 120, direction: 1 },
+      { x: 580, y: 240, width: 280, height: 34, speed: 140, direction: -1 },
+    ],
+    conveyorCrates: [
+      { conveyor: 0, offset: 20, width: 36, height: 22 },
+      { conveyor: 0, offset: 140, width: 36, height: 22 },
+      { conveyor: 1, offset: 40, width: 40, height: 22 },
+      { conveyor: 1, offset: 180, width: 40, height: 22 },
+    ],
+    presses: [
+      { x: 300, y: 118, width: 64, height: 205, phase: 0, cycle: 2.6 },
+      { x: 468, y: 118, width: 64, height: 205, phase: 1.3, cycle: 2.4 },
+      { x: 760, y: 118, width: 64, height: 205, phase: 0.7, cycle: 2.2 },
+    ],
+    obstacles: [
+      { type: "rect", x: 376, y: 175, width: 78, height: 150, label: "C-04" },
+      { type: "rect", x: 560, y: 318, width: 110, height: 78, label: "D-11" },
+      { type: "rect", x: 700, y: 305, width: 92, height: 74, label: "E-22" },
+      { type: "circle", x: 295, y: 405, r: 34, label: "H-03" },
+      { type: "circle", x: 505, y: 412, r: 34, label: "H-08" },
+    ],
+    route: [
+      { x: 235, y: 305 },
+      { x: 248, y: 185 },
+      { x: 345, y: 135 },
+      { x: 410, y: 155 },
+      { x: 465, y: 265 },
+      { x: 520, y: 310 },
+    ],
+  },
 ];
-const conveyorCrates = [
-  { conveyor: 0, offset: 48, width: 34, height: 24 },
-  { conveyor: 0, offset: 190, width: 34, height: 24 },
-  { conveyor: 1, offset: 70, width: 38, height: 24 },
-];
-const presses = [
-  { x: 820, y: 118, width: 74, height: 205, phase: 0, cycle: 4.2 },
-  { x: 292, y: 118, width: 70, height: 205, phase: 2.1, cycle: 5.2 },
-];
+
+let currentLevelIndex = 0;
+let conveyors = [];
+let conveyorCrates = [];
+let presses = [];
+let obstacles = [];
+let raceRoute = [];
+let startPoint = { x: 0, y: 0 };
+let finishPoint = { x: 0, y: 0 };
+const ROUTE_POINT_RADIUS = 30;
 let conveyorAnimation = 0;
+
+function loadLevel(index) {
+  currentLevelIndex = index;
+  const level = LEVELS[currentLevelIndex];
+  conveyors = level.conveyors.map(c => ({ ...c }));
+  conveyorCrates = level.conveyorCrates.map(c => ({ ...c }));
+  presses = level.presses.map(p => ({ ...p }));
+  obstacles = level.obstacles.map(o => ({ ...o }));
+  raceRoute = level.route.map(pt => ({ ...pt }));
+  startPoint = raceRoute[0];
+  finishPoint = raceRoute[raceRoute.length - 1];
+  if (statusTextEl) statusTextEl.textContent = level.name;
+}
 
 const base = { x: 170, y: 440 };
 const links = [158, 132, 92];
@@ -63,11 +134,7 @@ const arm = {
   endTrail: [],
 };
 
-const obstacles = [
-  { type: "rect", x: 356, y: 168, width: 92, height: 176, label: "A-17" },
-  { type: "rect", x: 704, y: 282, width: 128, height: 82, label: "B-09" },
-  { type: "circle", x: 535, y: 405, r: 42, label: "H-12" },
-];
+loadLevel(0);
 
 function resizeCanvas() {
   const rect = canvas.getBoundingClientRect();
@@ -102,6 +169,12 @@ function startArm() {
 }
 
 startButton.addEventListener("click", startArm);
+nextLevelButton.addEventListener("click", () => {
+  loadLevel((currentLevelIndex + 1) % LEVELS.length);
+  resetArm();
+  paused = false;
+  completeScreen.classList.add("hidden");
+});
 restartButton.addEventListener("click", () => {
   resetArm();
   paused = false;
@@ -117,9 +190,8 @@ function resetArm() {
   simulationTime = 0;
   resetFlash = 1;
   conveyorAnimation = 0;
-  conveyorCrates[0].offset = 48;
-  conveyorCrates[1].offset = 190;
-  conveyorCrates[2].offset = 70;
+  const level = LEVELS[currentLevelIndex];
+  conveyorCrates = level.conveyorCrates.map(c => ({ ...c }));
   training.manualUsed = false;
   training.patternUsed = false;
   training.hazardSeen = false;
@@ -245,6 +317,13 @@ function update(dt) {
   if (!levelComplete && Math.hypot(finalEnd.x - finishPoint.x, finalEnd.y - finishPoint.y) <= ROUTE_POINT_RADIUS) {
     levelComplete = true;
     paused = true;
+    const levelNumber = currentLevelIndex + 1;
+    const hasNextLevel = currentLevelIndex < LEVELS.length - 1;
+    completeEyebrowEl.textContent = `${LEVELS[currentLevelIndex].name} // COMPLETE`;
+    completeMessageEl.textContent = hasNextLevel
+      ? `You guided the robotic arm along the Level ${levelNumber} racing route.`
+      : `You conquered the advanced factory course!`;
+    nextLevelButton.style.display = hasNextLevel ? "" : "none";
     completeTimeEl.textContent = `${simulationTime.toFixed(1)}s`;
     completeCollisionsEl.textContent = String(collisionCount);
     completeScreen.classList.remove("hidden");
@@ -252,17 +331,19 @@ function update(dt) {
 }
 
 function updateConveyors(dt) {
+  const speedFactor = LEVELS[currentLevelIndex].crateSpeedFactor;
   conveyorCrates.forEach(crate => {
     const belt = conveyors[crate.conveyor];
-    crate.offset += belt.speed * 0.42 * belt.direction * dt;
+    crate.offset += belt.speed * speedFactor * belt.direction * dt;
     if (crate.offset > belt.width - crate.width) crate.offset = 0;
     if (crate.offset < 0) crate.offset = belt.width - crate.width;
   });
 }
 
 function updatePresses() {
+  const speedMult = LEVELS[currentLevelIndex].pressSpeedMultiplier;
   presses.forEach(press => {
-    const trainingCycle = press.cycle * 1.7;
+    const trainingCycle = press.cycle * speedMult;
     const cycleTime = (simulationTime + press.phase) % trainingCycle;
     const warningTime = trainingCycle * 0.68;
     const activeTime = trainingCycle * 0.76;
@@ -754,7 +835,7 @@ function drawHUD() {
 
   ctx.fillStyle = "#9da3aa";
   ctx.font = "600 10px Chakra Petch";
-  ctx.fillText("LEVEL 1 // TRAINING", 34, 40);
+  ctx.fillText(LEVELS[currentLevelIndex].name, 34, 40);
   ctx.fillText("COLLISION STATE", 34, 95);
 
   ctx.fillStyle = "#ffffff";
