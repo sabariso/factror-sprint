@@ -275,34 +275,160 @@ function draw() {
 
 function drawFactory() {
   const gradient = ctx.createLinearGradient(0, 0, 0, H);
-  gradient.addColorStop(0, "#171a20");
-  gradient.addColorStop(0.55, "#24272b");
-  gradient.addColorStop(1, "#17191c");
+  gradient.addColorStop(0, "#26313a");
+  gradient.addColorStop(0.55, "#39454d");
+  gradient.addColorStop(1, "#20282e");
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, W, H);
 
-  ctx.fillStyle = "#202329";
-  ctx.fillRect(0, 70, W, 20);
-  for (let x = -40; x < W + 80; x += 110) {
-    ctx.fillStyle = "#262a30";
-    ctx.fillRect(x + ((roadScroll * 0.05) % 110), 0, 74, 82);
-    ctx.fillStyle = "#41464d";
-    ctx.fillRect(x + ((roadScroll * 0.05) % 110) + 14, 18, 18, 64);
+  // Steel ceiling and overhead beams
+  ctx.fillStyle = "#1b252b";
+  ctx.fillRect(0, 0, W, 78);
+  ctx.fillStyle = "#4a5a63";
+  ctx.fillRect(0, 68, W, 10);
+  ctx.fillStyle = "#ffb81f";
+  for (let x = 40 - roadScroll * 0.08 % 180; x < W; x += 180) {
+    ctx.fillRect(x, 68, 76, 5);
   }
 
-  ctx.strokeStyle = "rgba(255,180,70,.12)";
-  ctx.lineWidth = 2;
-  for (let i = 0; i < 18; i++) {
-    const y = (i * 44 - roadScroll * 0.7) % H;
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(W, y);
-    ctx.stroke();
+  ctx.fillStyle = "#687984";
+  ctx.fillRect(0, 78, W, 7);
+  ctx.fillStyle = "#252f35";
+  for (let x = -20; x < W + 40; x += 160) {
+    ctx.fillRect(x, 0, 14, 78);
   }
+
+  // Hanging pipes
+  ctx.lineCap = "round";
+  ctx.lineWidth = 13;
+  ctx.strokeStyle = "#b05d32";
+  ctx.beginPath();
+  ctx.moveTo(20, 18);
+  ctx.lineTo(20, 55);
+  ctx.quadraticCurveTo(20, 64, 30, 64);
+  ctx.lineTo(150, 64);
+  ctx.stroke();
+  ctx.lineWidth = 10;
+  ctx.strokeStyle = "#3f8f9c";
+  ctx.beginPath();
+  ctx.moveTo(W - 190, 12);
+  ctx.lineTo(W - 190, 48);
+  ctx.quadraticCurveTo(W - 190, 62, W - 176, 62);
+  ctx.lineTo(W - 20, 62);
+  ctx.stroke();
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = "#aab6ba";
+  ctx.beginPath();
+  ctx.moveTo(W - 95, 0);
+  ctx.lineTo(W - 95, 52);
+  ctx.stroke();
+
+  // Side conveyor belts
+  ctx.fillStyle = "#20272b";
+  ctx.fillRect(0, 92, 205, 36);
+  ctx.fillRect(W - 205, 92, 205, 36);
+  ctx.fillStyle = "#7c898d";
+  ctx.fillRect(0, 92, 205, 5);
+  ctx.fillRect(W - 205, 92, 205, 5);
+
+  const beltOffset = -(roadScroll * 0.22) % 32;
+  for (let x = beltOffset - 32; x < 205; x += 32) {
+    ctx.fillStyle = "#30383d";
+    ctx.fillRect(x, 98, 24, 24);
+  }
+  for (let x = W - 205 + beltOffset - 32; x < W; x += 32) {
+    ctx.fillStyle = "#30383d";
+    ctx.fillRect(x, 98, 24, 24);
+  }
+
+  // Moving crates on conveyors
+  ctx.fillStyle = "#f0a51a";
+  for (let i = 0; i < 4; i++) {
+    const x = (i * 58 - roadScroll * 0.16) % 225;
+    ctx.fillRect(x, 101, 34, 19);
+    ctx.fillStyle = "#bb4c25";
+    ctx.fillRect(x + 4, 105, 26, 11);
+    ctx.fillStyle = "#f0a51a";
+  }
+  ctx.fillStyle = "#57a5a9";
+  for (let i = 0; i < 4; i++) {
+    const x = W - 190 + ((i * 55 + roadScroll * 0.14) % 190);
+    ctx.fillRect(x, 101, 32, 19);
+  }
+
+  // Factory machines on both sides
+  drawMachine(26, 148, 116, 150, "#df5a32", "#f7bd28");
+  drawMachine(W - 142, 148, 116, 150, "#3e9d9d", "#65cad1");
+  drawMachine(18, 326, 128, 178, "#c94543", "#f28a38");
+  drawMachine(W - 146, 326, 128, 178, "#5967a8", "#8f9ad6");
+
+  // Warning signs and floor stripes
+  drawWarningSign(170, 130, "HIGH\nVOLTAGE");
+  drawWarningSign(W - 218, 130, "CAUTION");
+  drawWarningSign(148, 338, "HOT");
+  drawWarningSign(W - 196, 338, "NO\nENTRY");
+
+  ctx.fillStyle = "#ffd12f";
+  ctx.globalAlpha = 0.62;
+  for (let y = 170 - roadScroll * 0.15 % 72; y < H; y += 72) {
+    ctx.save();
+    ctx.translate(0, y);
+    ctx.fillRect(0, 0, 38, 7);
+    ctx.fillRect(W - 38, 0, 38, 7);
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawMachine(x, y, width, height, bodyColor, accentColor) {
+  ctx.fillStyle = "rgba(13,17,20,.32)";
+  ctx.fillRect(x - 8, y + height - 5, width + 16, 16);
+  ctx.fillStyle = "#30393e";
+  ctx.fillRect(x - 6, y - 12, width + 12, 16);
+  ctx.fillStyle = bodyColor;
+  ctx.fillRect(x, y, width, height);
+  ctx.fillStyle = accentColor;
+  ctx.fillRect(x + 8, y + 18, width - 16, 12);
+  ctx.fillStyle = "#20272b";
+  ctx.fillRect(x + 16, y + 44, width - 32, 42);
+  ctx.fillStyle = "#77b9be";
+  ctx.beginPath();
+  ctx.arc(x + width / 2, y + 65, 13, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#161c20";
+  ctx.fillRect(x + 14, y + height - 34, width - 28, 18);
+  ctx.fillStyle = accentColor;
+  ctx.fillRect(x + width - 23, y + 12, 7, 7);
+}
+
+function drawWarningSign(x, y, text) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = "#1b2024";
+  ctx.fillRect(-2, 42, 4, 38);
+  ctx.fillStyle = "#ffc229";
+  ctx.beginPath();
+  ctx.moveTo(34, 0);
+  ctx.lineTo(68, 58);
+  ctx.lineTo(0, 58);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "#202329";
+  ctx.beginPath();
+  ctx.moveTo(34, 10);
+  ctx.lineTo(59, 51);
+  ctx.lineTo(9, 51);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "#ffc229";
+  ctx.font = "800 14px Barlow Condensed";
+  ctx.textAlign = "center";
+  text.split("\n").forEach((line, i) => ctx.fillText(line, 34, 34 + i * 13));
+  ctx.restore();
 }
 
 function drawRoad() {
-  ctx.fillStyle = "#34373a";
+  ctx.fillStyle = "#343a3d";
   ctx.beginPath();
   ctx.moveTo(roadEdges(82).left, 82);
   ctx.lineTo(roadEdges(82).right, 82);
@@ -311,8 +437,24 @@ function drawRoad() {
   ctx.closePath();
   ctx.fill();
 
-  ctx.strokeStyle = "#c3a846";
-  ctx.lineWidth = 3;
+  // Reflections and subtle tire marks
+  ctx.strokeStyle = "rgba(180,205,210,.10)";
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 12; i++) {
+    const y = (i * 67 - roadScroll * 0.9) % 620;
+    if (y > 82) {
+      const e = roadEdges(y);
+      ctx.beginPath();
+      ctx.moveTo(e.center - 95, y);
+      ctx.lineTo(e.center - 55, y + 18);
+      ctx.moveTo(e.center + 95, y);
+      ctx.lineTo(e.center + 55, y + 18);
+      ctx.stroke();
+    }
+  }
+
+  ctx.strokeStyle = "#ffb81f";
+  ctx.lineWidth = 5;
   ctx.beginPath();
   ctx.moveTo(roadEdges(82).left, 82);
   ctx.lineTo(roadEdges(H).left, H);
