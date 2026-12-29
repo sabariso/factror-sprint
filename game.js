@@ -46,6 +46,10 @@ const conveyorZones = [
   { x: 0, y: 284, width: 138, height: 32, vx: 28, vy: 16, name: "slow-rise" },
   { x: W - 138, y: 284, width: 138, height: 32, vx: -68, vy: 22, name: "fast-left" },
 ];
+const mechanicalPresses = [
+  { x: 170, y: 172, width: 92, height: 176, phase: 0, cycle: 3.8, offset: 0, warned: false },
+  { x: W - 262, y: 172, width: 92, height: 176, phase: 1.9, cycle: 4.6, offset: 0, warned: false },
+];
 const trackLength = 5200;
 
 function resizeCanvas() {
@@ -260,6 +264,26 @@ function update(dt) {
       triggerCollision("machine");
       if (player.x < machine.x + machine.width * 0.5) player.x -= 8;
       else player.x += 8;
+    }
+  });
+
+  mechanicalPresses.forEach((press, index) => {
+    const cycleTime = (raceTime + press.phase) % press.cycle;
+    press.active = cycleTime > press.cycle * 0.68;
+    press.warning = cycleTime > press.cycle * 0.48 && cycleTime <= press.cycle * 0.68;
+    press.warned = press.warning;
+
+    const progress = press.active
+      ? Math.min(1, (cycleTime - press.cycle * 0.68) / (press.cycle * 0.32))
+      : 0;
+    press.offset = press.active ? 118 * Math.sin(progress * Math.PI * 0.5) : 0;
+
+    if (press.active) {
+      const head = { x: press.x + press.width * 0.5, y: press.y + 32 + press.offset, width: press.width, height: 54 };
+      if (rectCollision(player, head, press.width * 0.5, 27)) {
+        triggerCollision(index === 0 ? "machine" : "obstacle");
+        player.y += 14;
+      }
     }
   });
 
@@ -505,6 +529,47 @@ function drawFactory() {
     ctx.restore();
   }
   ctx.globalAlpha = 1;
+
+  mechanicalPresses.forEach(drawMechanicalPress);
+}
+
+function drawMechanicalPress(press) {
+  ctx.save();
+  ctx.translate(press.x, press.y);
+
+  ctx.fillStyle = "#171d21";
+  ctx.fillRect(-10, 8, 112, 18);
+  ctx.fillStyle = "#67777e";
+  ctx.fillRect(-4, 26, 24, 150);
+  ctx.fillRect(press.width - 20, 26, 24, 150);
+
+  ctx.fillStyle = press.warning
+    ? (Math.floor(raceTime * 6) % 2 ? "#ff5a1f" : "#ffd12f")
+    : press.active ? "#ff382e" : "#4d5d63";
+  ctx.beginPath();
+  ctx.arc(18, 0, 9, 0, Math.PI * 2);
+  ctx.arc(press.width - 18, 0, 9, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#20272b";
+  ctx.fillRect(42, 22, 8, 34 + press.offset);
+  ctx.fillStyle = "#9dabb0";
+  ctx.fillRect(38, 24, 16, 26 + press.offset);
+
+  ctx.fillStyle = press.active ? "#ff5a1f" : "#d6dcda";
+  ctx.fillRect(-2, 42 + press.offset, press.width + 4, 54);
+  ctx.fillStyle = press.active ? "#6d1d18" : "#707d81";
+  ctx.fillRect(8, 52 + press.offset, press.width - 16, 34);
+  ctx.fillStyle = "#ffb81f";
+  ctx.fillRect(18, 59 + press.offset, press.width - 36, 7);
+
+  ctx.fillStyle = "#30393e";
+  ctx.fillRect(-6, 150, press.width + 12, 26);
+  ctx.fillStyle = press.active ? "#ff382e" : "#50b49b";
+  ctx.fillRect(12, 158, 18, 10);
+  ctx.fillRect(press.width - 30, 158, 18, 10);
+
+  ctx.restore();
 }
 
 function drawMachine(x, y, width, height, bodyColor, accentColor) {
