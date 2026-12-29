@@ -20,7 +20,14 @@ let raceTime = 0;
 let shake = 0;
 let position = 4;
 
-const player = { x: W * 0.5, y: H * 0.78, speed: 0, width: 62, height: 116 };
+const player = {
+  x: W * 0.5,
+  y: H * 0.78,
+  speed: 0,
+  width: 62,
+  height: 116,
+  collisionTimer: 0,
+};
 const rivals = [
   { x: 315, y: 120, speed: 210, color: "#e7edf1", lane: 0.32, offset: 0 },
   { x: 475, y: 80, speed: 225, color: "#ffb81f", lane: 0.5, offset: 80 },
@@ -70,6 +77,7 @@ function resetGame() {
   player.x = W * 0.5;
   player.y = H * 0.78;
   player.speed = 0;
+  player.collisionTimer = 0;
   obstacles.length = 0;
   particles.length = 0;
   rivals.forEach((rival, i) => {
@@ -144,6 +152,7 @@ function loop(time) {
 
 function update(dt) {
   raceTime += dt;
+  player.collisionTimer = Math.max(0, player.collisionTimer - dt);
   const accelerating = keys.w || keys.arrowup;
   const braking = keys.s || keys.arrowdown;
   const boosting = (keys[" "] || keys.shift) && boost > 0 && accelerating;
@@ -195,6 +204,7 @@ function update(dt) {
       obstacle.hit = true;
       player.speed *= 0.42;
       boost = Math.max(0, boost - 25);
+      player.collisionTimer = 0.62;
       shake = 12;
       for (let i = 0; i < 15; i++) {
         particles.push({
@@ -511,6 +521,25 @@ function drawCar(x, y, color, isPlayer) {
   const scale = 0.82 + ((y - 82) / (H - 82)) * 0.28;
   ctx.scale(scale, scale);
 
+  if (isPlayer) {
+    const collisionActive = player.collisionTimer > 0;
+    const runningActive = player.speed > 18;
+    const steering = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0);
+
+    if (collisionActive) {
+      ctx.translate(
+        Math.sin(raceTime * 55) * 5,
+        Math.cos(raceTime * 43) * 3
+      );
+      ctx.rotate(Math.sin(raceTime * 38) * 0.09);
+    } else if (runningActive) {
+      ctx.rotate(steering * 0.035);
+      ctx.translate(0, Math.sin(raceTime * 18) * 1.2);
+    } else {
+      ctx.translate(0, Math.sin(raceTime * 3) * 1.5);
+    }
+  }
+
   ctx.fillStyle = "rgba(0,0,0,.32)";
   ctx.beginPath();
   ctx.ellipse(0, 42, 38, 14, 0, 0, Math.PI * 2);
@@ -521,6 +550,20 @@ function drawCar(x, y, color, isPlayer) {
   ctx.fillRect(28, -34, 10, 31);
   ctx.fillRect(-38, 24, 10, 31);
   ctx.fillRect(28, 24, 10, 31);
+
+  if (isPlayer) {
+    const wheelRoll = raceTime * player.speed * 0.055;
+    ctx.strokeStyle = "#626b70";
+    ctx.lineWidth = 2;
+    [-33, 33].forEach(wheelX => {
+      [-19, 39].forEach(wheelY => {
+        ctx.beginPath();
+        ctx.moveTo(wheelX - 3, wheelY);
+        ctx.lineTo(wheelX + 3 * Math.sin(wheelRoll), wheelY + 3 * Math.cos(wheelRoll));
+        ctx.stroke();
+      });
+    });
+  }
 
   ctx.fillStyle = color;
   ctx.beginPath();
@@ -547,6 +590,20 @@ function drawCar(x, y, color, isPlayer) {
   ctx.fillStyle = "#9dc2c9";
   ctx.fillRect(-15, -24, 30, 22);
 
+  if (isPlayer) {
+    ctx.fillStyle = "#f4eee0";
+    ctx.beginPath();
+    ctx.arc(0, -30, 10, Math.PI, 0);
+    ctx.lineTo(10, -20);
+    ctx.lineTo(-10, -20);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#20272b";
+    ctx.fillRect(-6, -29, 12, 8);
+    ctx.fillStyle = "#ffc229";
+    ctx.fillRect(-9, -19, 18, 3);
+  }
+
   ctx.fillStyle = "#e8ece8";
   ctx.fillRect(-21, 34, 42, 7);
   ctx.fillStyle = "#d7d9d4";
@@ -561,6 +618,45 @@ function drawCar(x, y, color, isPlayer) {
     ctx.fillRect(-31, 18, 62, 8);
     ctx.fillStyle = "#ffc229";
     ctx.fillRect(-8, 18, 16, 8);
+
+    const running = player.speed > 18;
+    const boosting = (keys[" "] || keys.shift) && boost > 0 && running;
+
+    if (running) {
+      ctx.fillStyle = "rgba(180,220,225,.42)";
+      const trailLength = boosting ? 28 : 12;
+      ctx.fillRect(-20, 54, 7, trailLength);
+      ctx.fillRect(13, 54, 7, trailLength);
+    }
+
+    if (boosting) {
+      ctx.fillStyle = "#fff4a6";
+      ctx.beginPath();
+      ctx.moveTo(-12, 52);
+      ctx.lineTo(-7, 78 + Math.sin(raceTime * 32) * 5);
+      ctx.lineTo(-2, 52);
+      ctx.moveTo(12, 52);
+      ctx.lineTo(7, 78 + Math.cos(raceTime * 32) * 5);
+      ctx.lineTo(2, 52);
+      ctx.fill();
+      ctx.fillStyle = "#ff8a24";
+      ctx.beginPath();
+      ctx.moveTo(-13, 52);
+      ctx.lineTo(-7, 66);
+      ctx.lineTo(-1, 52);
+      ctx.moveTo(13, 52);
+      ctx.lineTo(7, 66);
+      ctx.lineTo(1, 52);
+      ctx.fill();
+    }
+
+    if (player.collisionTimer > 0) {
+      ctx.strokeStyle = "#ff5a1f";
+      ctx.lineWidth = 5;
+      ctx.strokeRect(-37, -58, 74, 116);
+      ctx.fillStyle = "rgba(255,90,31,.28)";
+      ctx.fillRect(-34, -55, 68, 110);
+    }
   }
   ctx.restore();
 }
