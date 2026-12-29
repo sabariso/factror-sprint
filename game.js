@@ -35,6 +35,9 @@ let collisionCount = 0;
 let blocked = false;
 let collisionLatched = false;
 let resetFlash = 0;
+let shakeIntensity = 0;
+let collisionFlash = 0;
+let particles = [];
 const training = {
   manualUsed: false,
   patternUsed: false,
@@ -249,6 +252,9 @@ function resetArm() {
   collisionLatched = false;
   simulationTime = 0;
   resetFlash = 1;
+  shakeIntensity = 0;
+  collisionFlash = 0;
+  particles = [];
   conveyorAnimation = 0;
   const level = LEVELS[currentLevelIndex];
   conveyorCrates = level.conveyorCrates.map(c => ({ ...c }));
@@ -326,9 +332,53 @@ function patternTarget(time) {
   };
 }
 
+function spawnParticles(x, y, count, color, speed = 120) {
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const mag = (0.3 + Math.random() * 0.7) * speed;
+    particles.push({
+      x,
+      y,
+      vx: Math.cos(angle) * mag,
+      vy: Math.sin(angle) * mag,
+      life: 0.35 + Math.random() * 0.35,
+      maxLife: 0.7,
+      size: 2 + Math.random() * 3,
+      color,
+    });
+  }
+}
+
+function updateParticles(dt) {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vx *= 0.94;
+    p.vy *= 0.94;
+    p.life -= dt;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+}
+
+function drawParticles() {
+  particles.forEach(p => {
+    const alpha = Math.max(0, p.life / p.maxLife);
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+}
+
 function update(dt) {
   simulationTime += dt;
   resetFlash = Math.max(0, resetFlash - dt);
+  shakeIntensity = Math.max(0, shakeIntensity - dt * 18);
+  collisionFlash = Math.max(0, collisionFlash - dt * 2.5);
+  updateParticles(dt);
   if (timeRemaining !== null && !levelComplete && !gameOver) {
     timeRemaining = Math.max(0, timeRemaining - dt);
     if (timeRemaining <= 0) {
@@ -372,6 +422,11 @@ function update(dt) {
   if (blocked && !collisionLatched) {
     collisionCount++;
     training.hazardSeen = true;
+    shakeIntensity = 6;
+    collisionFlash = 0.55;
+    const hitEnd = candidateSegments[candidateSegments.length - 1].b;
+    spawnParticles(hitEnd.x, hitEnd.y, 12, "#ff5a1f", 160);
+    spawnParticles(hitEnd.x, hitEnd.y, 6, "#ffc229", 110);
   }
   collisionLatched = blocked;
 
@@ -400,6 +455,8 @@ function update(dt) {
     nextLevelButton.style.display = hasNextLevel ? "" : "none";
     completeTimeEl.textContent = `${simulationTime.toFixed(1)}s`;
     completeCollisionsEl.textContent = String(collisionCount);
+    spawnParticles(finishPoint.x, finishPoint.y, 26, "#78d1c8", 190);
+    spawnParticles(finishPoint.x, finishPoint.y, 22, "#ffc229", 170);
     setGameState("complete");
   }
 }
@@ -560,6 +617,12 @@ function hitsPresses(segment) {
 
 function draw() {
   ctx.clearRect(0, 0, W, H);
+  ctx.save();
+  if (shakeIntensity > 0.1) {
+    const sx = (Math.random() - 0.5) * shakeIntensity * 2;
+    const sy = (Math.random() - 0.5) * shakeIntensity * 2;
+    ctx.translate(sx, sy);
+  }
   drawWorkspace();
   drawGrid();
   drawRaceRoute();
@@ -570,6 +633,12 @@ function draw() {
   drawTarget();
   drawTrail();
   drawArm();
+  drawParticles();
+  ctx.restore();
+  if (collisionFlash > 0.01) {
+    ctx.fillStyle = `rgba(255, 56, 46, ${collisionFlash * 0.22})`;
+    ctx.fillRect(0, 0, W, H);
+  }
   drawHUD();
 }
 

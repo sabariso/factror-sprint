@@ -141,6 +141,7 @@ body {
   color: #d8dcde;
   font-size: 10px;
   letter-spacing: 1px;
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
 }
 
 .pattern-button:hover,
@@ -148,6 +149,7 @@ body {
   border-color: var(--yellow);
   background: var(--yellow);
   color: #171719;
+  box-shadow: 0 0 12px rgba(255, 194, 41, 0.35);
   transform: none;
 }
 
@@ -180,12 +182,14 @@ body {
   color: #d8dcde;
   font-size: 10px;
   letter-spacing: 1px;
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
 }
 
 .nav-button:hover {
   border-color: var(--yellow);
   background: var(--yellow);
   color: #171719;
+  box-shadow: 0 0 12px rgba(255, 194, 41, 0.35);
   transform: none;
 }
 
