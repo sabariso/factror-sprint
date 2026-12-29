@@ -198,7 +198,7 @@ function update(dt) {
   player.x += player.vx * dt;
   player.y += player.vy * dt;
 
-  player.y = Math.max(H * 0.48, Math.min(H * 0.88, player.y));
+  player.y = Math.max(H * 0.18, Math.min(H * 0.88, player.y));
   const road = roadEdges(player.y);
   player.x = Math.max(road.left + 42, Math.min(road.right - 42, player.x));
 
