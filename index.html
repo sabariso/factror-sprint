@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Factory Sprint</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="game-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark">FS</span>
+        <div>
+          <p>INDUSTRIAL CIRCUIT</p>
+          <h1>FACTORY SPRINT</h1>
+        </div>
+      </div>
+      <div class="status">
+        <span class="live-dot"></span>
+        LIVE
+      </div>
+    </header>
+
+    <section class="game-frame" aria-label="Factory Sprint racing game">
+      <canvas id="gameCanvas" width="960" height="540"></canvas>
+      <div id="startScreen" class="overlay">
+        <div class="overlay-card">
+          <p class="eyebrow">CHAMPIONSHIP // ROUND 03</p>
+          <h2>THE NIGHT SHIFT</h2>
+          <p>Beat the rival cars and finish first.</p>
+          <div class="controls">
+            <span><kbd>W</kbd><kbd>↑</kbd> Accelerate</span>
+            <span><kbd>A</kbd><kbd>D</kbd> Steer</span>
+            <span><kbd>SPACE</kbd> Boost</span>
+          </div>
+          <button id="startButton" type="button">START ENGINE</button>
+        </div>
+      </div>
+      <div id="finishScreen" class="overlay hidden">
+        <div class="overlay-card">
+          <p class="eyebrow">RACE COMPLETE</p>
+          <h2 id="finishTitle">VICTORY</h2>
+          <p id="finishResult"></p>
+          <button id="restartButton" type="button">RACE AGAIN</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script src="game.js"></script>
+</body>
+</html>
