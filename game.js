@@ -17,6 +17,22 @@ let collisionCount = 0;
 let blocked = false;
 let collisionLatched = false;
 let resetFlash = 0;
+const keys = {};
+const manualTarget = { x: null, y: null };
+const conveyors = [
+  { x: 250, y: 355, width: 320, height: 38, speed: 54, direction: 1 },
+  { x: 630, y: 355, width: 250, height: 38, speed: 38, direction: -1 },
+];
+const conveyorCrates = [
+  { conveyor: 0, offset: 48, width: 34, height: 24 },
+  { conveyor: 0, offset: 190, width: 34, height: 24 },
+  { conveyor: 1, offset: 70, width: 38, height: 24 },
+];
+const presses = [
+  { x: 820, y: 118, width: 74, height: 205, phase: 0, cycle: 4.2 },
+  { x: 292, y: 118, width: 70, height: 205, phase: 2.1, cycle: 5.2 },
+];
+let conveyorAnimation = 0;
 
 const base = { x: 170, y: 440 };
 const links = [158, 132, 92];
@@ -74,6 +90,10 @@ function resetArm() {
   collisionLatched = false;
   simulationTime = 0;
   resetFlash = 1;
+  conveyorAnimation = 0;
+  conveyorCrates[0].offset = 48;
+  conveyorCrates[1].offset = 190;
+  conveyorCrates[2].offset = 70;
 }
 
 function setPattern(pattern) {
@@ -91,12 +111,18 @@ patternButtons.forEach(button => {
 window.addEventListener("keydown", event => {
   const key = event.key.toLowerCase();
   if (["1", "2", "3", "4", " ", "r"].includes(key)) event.preventDefault();
+  keys[key] = true;
+  if (key.startsWith("arrow")) event.preventDefault();
   if (key === "1") setPattern("circle");
   if (key === "2") setPattern("linear");
   if (key === "3") setPattern("zigzag");
   if (key === "4") setPattern("wave");
   if (key === " ") paused = !paused;
   if (key === "r") resetArm();
+});
+
+window.addEventListener("keyup", event => {
+  keys[event.key.toLowerCase()] = false;
 });
 
 function loop(time) {
@@ -135,13 +161,33 @@ function patternTarget(time) {
 function update(dt) {
   simulationTime += dt;
   resetFlash = Math.max(0, resetFlash - dt);
-  arm.target = patternTarget(simulationTime);
+  conveyorAnimation += dt;
+  updateConveyors(dt);
+  updatePresses();
+
+  const manualX = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0);
+  const manualY = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0);
+  if (manualX !== 0 || manualY !== 0) {
+    if (manualTarget.x === null) {
+      manualTarget.x = arm.target.x;
+      manualTarget.y = arm.target.y;
+    }
+    manualTarget.x = Math.max(260, Math.min(900, manualTarget.x + manualX * 180 * dt));
+    manualTarget.y = Math.max(100, Math.min(430, manualTarget.y + manualY * 180 * dt));
+    arm.target = { x: manualTarget.x, y: manualTarget.y };
+  } else {
+    manualTarget.x = null;
+    manualTarget.y = null;
+    arm.target = patternTarget(simulationTime);
+  }
 
   const candidate = arm.angles.slice();
   solveIK(candidate, arm.target);
 
   const candidateSegments = getSegments(base, candidate);
-  blocked = candidateSegments.some(segment => hitsObstacles(segment));
+  blocked = candidateSegments.some(segment =>
+    hitsObstacles(segment) || hitsConveyors(segment) || hitsPresses(segment)
+  );
 
   if (blocked && !collisionLatched) {
     collisionCount++;
@@ -160,6 +206,29 @@ function update(dt) {
     arm.endTrail.push({ x: finalEnd.x, y: finalEnd.y });
     if (arm.endTrail.length > 110) arm.endTrail.shift();
   }
+}
+
+function updateConveyors(dt) {
+  conveyorCrates.forEach(crate => {
+    const belt = conveyors[crate.conveyor];
+    crate.offset += belt.speed * belt.direction * dt;
+    if (crate.offset > belt.width - crate.width) crate.offset = 0;
+    if (crate.offset < 0) crate.offset = belt.width - crate.width;
+  });
+}
+
+function updatePresses() {
+  presses.forEach(press => {
+    const cycleTime = (simulationTime + press.phase) % press.cycle;
+    const warningTime = press.cycle * 0.62;
+    const activeTime = press.cycle * 0.74;
+    press.warning = cycleTime >= warningTime && cycleTime < activeTime;
+    press.active = cycleTime >= activeTime;
+    const progress = press.active
+      ? Math.min(1, (cycleTime - activeTime) / (press.cycle - activeTime))
+      : 0;
+    press.headOffset = press.active ? 118 * Math.sin(progress * Math.PI) : 0;
+  });
 }
 
 function getSegments(origin, angles) {
@@ -245,10 +314,39 @@ function hitsObstacles(segment) {
   });
 }
 
+function hitsConveyors(segment) {
+  return conveyors.some(belt => {
+    if (segmentIntersectsRect(segment.a, segment.b, belt)) return true;
+    return conveyorCrates.some(crate => {
+      if (crate.conveyor !== conveyors.indexOf(belt)) return false;
+      return segmentIntersectsRect(segment.a, segment.b, {
+        x: belt.x + crate.offset,
+        y: belt.y + 7,
+        width: crate.width,
+        height: crate.height,
+      });
+    });
+  });
+}
+
+function hitsPresses(segment) {
+  return presses.some(press => {
+    if (!press.active) return false;
+    return segmentIntersectsRect(segment.a, segment.b, {
+      x: press.x,
+      y: press.y + 64 + press.headOffset,
+      width: press.width,
+      height: 54,
+    });
+  });
+}
+
 function draw() {
   ctx.clearRect(0, 0, W, H);
   drawWorkspace();
   drawGrid();
+  drawConveyors();
+  drawPresses();
   drawObstacles();
   drawTarget();
   drawTrail();
@@ -294,6 +392,66 @@ function drawGrid() {
     ctx.lineTo(W, y);
     ctx.stroke();
   }
+}
+
+function drawConveyors() {
+  conveyors.forEach(belt => {
+    ctx.fillStyle = "#20262b";
+    ctx.fillRect(belt.x - 8, belt.y - 7, belt.width + 16, belt.height + 14);
+    ctx.fillStyle = "#59676d";
+    ctx.fillRect(belt.x, belt.y, belt.width, belt.height);
+
+    ctx.fillStyle = "#30383d";
+    const beltOffset = (conveyorAnimation * belt.speed * belt.direction) % 32;
+    for (let x = beltOffset - 32; x < belt.width; x += 32) {
+      ctx.fillRect(belt.x + x, belt.y + 8, 24, belt.height - 16);
+    }
+
+    ctx.fillStyle = "#ffc229";
+    ctx.font = "800 14px Chakra Petch";
+    ctx.textAlign = belt.direction > 0 ? "left" : "right";
+    ctx.fillText(belt.direction > 0 ? "\u25ba" : "\u25c4",
+      belt.direction > 0 ? belt.x + 12 : belt.x + belt.width - 12,
+      belt.y + 25);
+  });
+
+  conveyorCrates.forEach(crate => {
+    const belt = conveyors[crate.conveyor];
+    const x = belt.x + crate.offset;
+    ctx.fillStyle = "#e5a321";
+    ctx.fillRect(x, belt.y + 7, crate.width, crate.height);
+    ctx.fillStyle = "#7d3d2b";
+    ctx.fillRect(x + 5, belt.y + 12, crate.width - 10, 8);
+  });
+}
+
+function drawPresses() {
+  presses.forEach(press => {
+    ctx.fillStyle = "#20262b";
+    ctx.fillRect(press.x - 9, press.y + 2, press.width + 18, 26);
+    ctx.fillStyle = "#69777d";
+    ctx.fillRect(press.x + 8, press.y + 28, 14, 205);
+    ctx.fillRect(press.x + press.width - 22, press.y + 28, 14, 205);
+
+    ctx.fillStyle = press.warning
+      ? (Math.floor(simulationTime * 8) % 2 ? "#ff5a1f" : "#ffc229")
+      : press.active ? "#ff382e" : "#50b49b";
+    ctx.beginPath();
+    ctx.arc(press.x + 18, press.y + 14, 8, 0, Math.PI * 2);
+    ctx.arc(press.x + press.width - 18, press.y + 14, 8, 0, Math.PI * 2);
+    ctx.fill();
+
+    const headY = press.y + 64 + press.headOffset;
+    ctx.fillStyle = press.active ? "#ff5a1f" : "#cbd3d2";
+    ctx.fillRect(press.x, headY, press.width, 54);
+    ctx.fillStyle = "#707d81";
+    ctx.fillRect(press.x + 10, headY + 10, press.width - 20, 34);
+    ctx.fillStyle = "#ffc229";
+    ctx.fillRect(press.x + 18, headY + 18, press.width - 36, 7);
+
+    ctx.fillStyle = "#30383d";
+    ctx.fillRect(press.x - 5, press.y + 194, press.width + 10, 26);
+  });
 }
 
 function drawObstacles() {
