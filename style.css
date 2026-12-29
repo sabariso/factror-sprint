@@ -375,6 +375,22 @@ button:hover {
   .topbar { height: 58px; }
   .brand h1 { font-size: 21px; }
   .brand p { display: none; }
+  .pattern-panel {
+    left: 10px;
+    bottom: 10px;
+    width: 176px;
+    padding: 6px;
+    gap: 4px;
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .pattern-button { height: 28px; font-size: 9px; }
+  .nav-panel {
+    right: 10px;
+    bottom: 10px;
+    padding: 6px;
+    gap: 4px;
+  }
+  .nav-button { height: 28px; padding: 0 8px; font-size: 9px; }
   .overlay-card { padding: 24px 18px; }
   .controls { display: none; }
   .touch-controls { display: flex; }

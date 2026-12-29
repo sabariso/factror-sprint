@@ -291,8 +291,10 @@ window.addEventListener("keydown", event => {
   if (key === "2") setPattern("linear");
   if (key === "3") setPattern("zigzag");
   if (key === "4") setPattern("wave");
-  if (key === " ") paused = !paused;
-  if (key === "r") resetArm();
+  if (key === " ") {
+    if (gameState === "playing") paused = !paused;
+  }
+  if (key === "r" && gameState !== "menu") restartCurrentLevel();
 });
 
 window.addEventListener("keyup", event => {
