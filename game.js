@@ -928,49 +928,128 @@ function drawArm() {
   ctx.fill();
 }
 
+function computePlayerProgress() {
+  const segments = getSegments(base, arm.angles);
+  const end = segments[segments.length - 1].b;
+  if (raceRoute.length < 2) return 0;
+
+  let totalLength = 0;
+  const segLengths = [];
+  for (let i = 0; i < raceRoute.length - 1; i++) {
+    const len = Math.hypot(raceRoute[i + 1].x - raceRoute[i].x, raceRoute[i + 1].y - raceRoute[i].y);
+    segLengths.push(len);
+    totalLength += len;
+  }
+  if (totalLength === 0) return 0;
+
+  let bestDist = Infinity;
+  let bestAlong = 0;
+  let accum = 0;
+  for (let i = 0; i < raceRoute.length - 1; i++) {
+    const a = raceRoute[i];
+    const b = raceRoute[i + 1];
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const lenSq = dx * dx + dy * dy;
+    const t = lenSq === 0 ? 0 : Math.max(0, Math.min(1, ((end.x - a.x) * dx + (end.y - a.y) * dy) / lenSq));
+    const projX = a.x + t * dx;
+    const projY = a.y + t * dy;
+    const dist = Math.hypot(end.x - projX, end.y - projY);
+    if (dist < bestDist) {
+      bestDist = dist;
+      bestAlong = accum + t * segLengths[i];
+    }
+    accum += segLengths[i];
+  }
+
+  return Math.max(0, Math.min(1, bestAlong / totalLength));
+}
+
+function computeScore(progress) {
+  const progressPoints = Math.round(progress * 1000);
+  const timeBonus = timeRemaining !== null ? Math.round(timeRemaining * 10) : 0;
+  const levelBonus = levelComplete ? 500 : 0;
+  const penalty = collisionCount * 25;
+  return Math.max(0, progressPoints + timeBonus + levelBonus - penalty);
+}
+
 function drawHUD() {
+  const progress = levelComplete ? 1 : computePlayerProgress();
+  const progressPct = Math.round(progress * 100);
+  const score = computeScore(progress);
+  const gameStatus = gameOver
+    ? "GAME OVER"
+    : levelComplete
+      ? "COMPLETE"
+      : paused
+        ? "PAUSED"
+        : blocked
+          ? "HAZARD DETECTED"
+          : "IN MOTION";
+  const statusColor = gameOver || blocked
+    ? "#ff5a1f"
+    : levelComplete
+      ? "#78d1c8"
+      : paused
+        ? "#ffc229"
+        : "#78d1c8";
+
+  // Left panel: Current Level, Pattern, Score & Progress bar
   ctx.fillStyle = "rgba(12,14,17,.88)";
-  ctx.fillRect(18, 18, 214, 112);
+  ctx.fillRect(18, 18, 224, 152);
   ctx.strokeStyle = "#555a60";
-  ctx.strokeRect(18.5, 18.5, 213, 111);
+  ctx.strokeRect(18.5, 18.5, 223, 151);
 
   ctx.fillStyle = "#9da3aa";
   ctx.font = "600 10px Chakra Petch";
-  ctx.fillText(LEVELS[currentLevelIndex].name, 34, 40);
-  ctx.fillText("COLLISION STATE", 34, 95);
+  ctx.fillText(LEVELS[currentLevelIndex].name, 34, 38);
+  ctx.fillText("SCORE", 34, 78);
+  ctx.fillText(`PROGRESS  ${progressPct}%`, 34, 122);
 
   ctx.fillStyle = "#ffffff";
   ctx.font = "800 17px Barlow Condensed";
-  ctx.fillText(activePattern.toUpperCase(), 34, 58);
-  ctx.fillStyle = blocked ? "#ff5a1f" : "#78d1c8";
-  ctx.fillText(blocked ? "HAZARD DETECTED" : "CLEAR", 34, 113);
+  ctx.fillText(activePattern.toUpperCase(), 34, 56);
+  ctx.fillStyle = "#ffc229";
+  ctx.font = "800 22px Barlow Condensed";
+  ctx.fillText(String(score).padStart(4, "0"), 34, 100);
 
-  ctx.fillStyle = "rgba(12,14,17,.88)";
-  ctx.fillRect(W - 228, 18, 210, 86);
+  // Progress bar
+  ctx.fillStyle = "#262b31";
+  ctx.fillRect(34, 132, 192, 12);
+  ctx.fillStyle = levelComplete ? "#78d1c8" : "#ffc229";
+  ctx.fillRect(34, 132, Math.round(192 * progress), 12);
   ctx.strokeStyle = "#555a60";
-  ctx.strokeRect(W - 227.5, 18.5, 209, 85);
+  ctx.strokeRect(34.5, 132.5, 191, 11);
+
+  // Right panel: Game Status, Collision Count & Remaining Time
+  ctx.fillStyle = "rgba(12,14,17,.88)";
+  ctx.fillRect(W - 238, 18, 220, 152);
+  ctx.strokeStyle = timeRemaining !== null && timeRemaining <= 10 ? "#ff382e" : "#555a60";
+  ctx.strokeRect(W - 237.5, 18.5, 219, 151);
+
   ctx.fillStyle = "#9da3aa";
   ctx.font = "600 10px Chakra Petch";
-  ctx.fillText("AXIS STATUS", W - 212, 40);
-  ctx.fillText("COLLISION COUNT", W - 212, 69);
-  ctx.fillStyle = paused ? "#ffc229" : "#78d1c8";
+  ctx.fillText("GAME STATUS", W - 222, 38);
+  ctx.fillText("COLLISION COUNT", W - 222, 78);
+  ctx.fillText("REMAINING", W - 222, 122);
+
+  ctx.fillStyle = statusColor;
   ctx.font = "800 17px Barlow Condensed";
-  ctx.fillText(paused ? "PAUSED" : "IN MOTION", W - 212, 58);
+  ctx.fillText(gameStatus, W - 222, 56);
+
   ctx.fillStyle = "#ffffff";
-  ctx.fillText(String(collisionCount).padStart(3, "0"), W - 212, 87);
+  ctx.font = "800 20px Barlow Condensed";
+  ctx.fillText(String(collisionCount).padStart(3, "0"), W - 222, 100);
 
   if (timeRemaining !== null) {
     const urgent = timeRemaining <= 10;
-    ctx.fillStyle = "rgba(12,14,17,.92)";
-    ctx.fillRect(W - 228, 114, 210, 56);
-    ctx.strokeStyle = urgent ? "#ff382e" : "#ffc229";
-    ctx.strokeRect(W - 227.5, 114.5, 209, 55);
-    ctx.fillStyle = "#9da3aa";
-    ctx.font = "600 10px Chakra Petch";
-    ctx.fillText("COUNTDOWN TIMER", W - 212, 134);
     ctx.fillStyle = urgent && Math.floor(simulationTime * 4) % 2 ? "#ff382e" : (urgent ? "#ff7a26" : "#ffc229");
     ctx.font = "800 22px Barlow Condensed";
-    ctx.fillText(`${timeRemaining.toFixed(1)}s`, W - 212, 158);
+    ctx.fillText(`${timeRemaining.toFixed(1)}s`, W - 222, 146);
+  } else {
+    ctx.fillStyle = "#78d1c8";
+    ctx.font = "800 17px Barlow Condensed";
+    ctx.fillText("NO LIMIT", W - 222, 144);
   }
 
   const completed = training.manualUsed && training.patternUsed && training.hazardSeen;
