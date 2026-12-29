@@ -24,6 +24,8 @@ const player = {
   x: W * 0.5,
   y: H * 0.78,
   speed: 0,
+  vx: 0,
+  vy: 0,
   width: 62,
   height: 116,
   collisionTimer: 0,
@@ -77,6 +79,8 @@ function resetGame() {
   player.x = W * 0.5;
   player.y = H * 0.78;
   player.speed = 0;
+  player.vx = 0;
+  player.vy = 0;
   player.collisionTimer = 0;
   obstacles.length = 0;
   particles.length = 0;
@@ -99,7 +103,7 @@ document.getElementById("restartButton").addEventListener("click", resetGame);
 
 window.addEventListener("keydown", event => {
   keys[event.key.toLowerCase()] = true;
-  if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(event.key.toLowerCase())) {
+  if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(event.key.toLowerCase())) {
     event.preventDefault();
   }
 });
@@ -166,8 +170,18 @@ function update(dt) {
   else boost = Math.min(100, boost + 11 * dt);
 
   const steer = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0);
-  player.x += steer * (210 + player.speed * 0.35) * dt;
+  const vertical = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0);
+  const controlSpeed = 210 + player.speed * 0.35;
+  const targetVx = steer * controlSpeed;
+  const targetVy = vertical * (150 + player.speed * 0.14);
 
+  const smoothing = 1 - Math.exp(-12 * dt);
+  player.vx += (targetVx - player.vx) * smoothing;
+  player.vy += (targetVy - player.vy) * smoothing;
+  player.x += player.vx * dt;
+  player.y += player.vy * dt;
+
+  player.y = Math.max(H * 0.48, Math.min(H * 0.88, player.y));
   const road = roadEdges(player.y);
   player.x = Math.max(road.left + 42, Math.min(road.right - 42, player.x));
 
